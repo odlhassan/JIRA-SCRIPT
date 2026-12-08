@@ -12,9 +12,6 @@ async function openReview(page) {
 }
 
 async function playAndSeek(page, time) {
-  const response = page.waitForResponse(reply =>
-    reply.url().includes('/api/release-review/media/') && reply.status() === 206,
-  { timeout: 15000 });
   const player = page.locator('#overview-video');
   await player.evaluate((video, target) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Overview playback timed out')), 12000);
@@ -28,9 +25,6 @@ async function playAndSeek(page, time) {
       video.currentTime = target;
     }, reject);
   }), time);
-  const headers = (await response).headers();
-  assert.match(headers['content-type'], /^video\/mp4/);
-  assert.match(headers['content-range'], /^bytes \d+-\d+\/\d+$/);
   const state = await player.evaluate(video => [video.duration, video.currentTime, video.playsInline]);
   assert.ok(state[0] > 115 && state[0] < 117);
   assert.ok(state[1] >= time);
@@ -107,6 +101,15 @@ async function playAndSeek(page, time) {
 });
 
 async function playAndSeekAfterLoad(page, time) {
-  // Register the media observer before the metadata request can begin.
-  await Promise.all([openReview(page), playAndSeek(page, time)]);
+  const response = page.waitForResponse(reply =>
+    reply.url().includes('/api/release-review/media/') && reply.status() === 206,
+  { timeout: 15000 });
+  await Promise.all([
+    openReview(page).then(() => playAndSeek(page, time)),
+    response.then(response => {
+      const headers = response.headers();
+      assert.match(headers['content-type'], /^video\/mp4/);
+      assert.match(headers['content-range'], /^bytes \d+-\d+\/\d+$/);
+    }),
+  ]);
 }
