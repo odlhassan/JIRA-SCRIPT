@@ -29,15 +29,16 @@ jobs:
           profiles = ET.fromstring(os.environ["AZURE_PUBLISH_PROFILE"]).findall("publishProfile")
           profile = next(p for p in profiles if p.get("publishMethod") == "ZipDeploy")
           credentials = base64.b64encode((profile.attrib["userName"] + ":" + profile.attrib["userPWD"]).encode()).decode()
-          command = "df -PB1 /home/data /tmp && du -sb /home/data"
-          request = urllib.request.Request(
-              "https://epreporting.scm.azurewebsites.net/api/command",
-              data=json.dumps({"command": command, "dir": "/home/data"}).encode(),
-              headers={"Authorization": "Basic " + credentials, "Content-Type": "application/json"},
-          )
-          with urllib.request.urlopen(request, timeout=100) as response:
-              result = json.load(response)
-          print(result.get("Output", ""))
-          if result.get("ExitCode") != 0:
-              raise SystemExit("Azure storage preflight failed.")
+          for command in ("df -k /home/data /tmp", "du -sk /home/data"):
+              request = urllib.request.Request(
+                  "https://epreporting.scm.azurewebsites.net/api/command",
+                  data=json.dumps({"command": command, "dir": "/home/data"}).encode(),
+                  headers={"Authorization": "Basic " + credentials, "Content-Type": "application/json"},
+              )
+              with urllib.request.urlopen(request, timeout=100) as response:
+                  result = json.load(response)
+              print(result.get("Output", ""))
+              if result.get("ExitCode") != 0:
+                  print(result.get("Error", ""))
+                  raise SystemExit("Azure storage preflight failed.")
           PY
