@@ -1,0 +1,43 @@
+name: EPR media storage preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/epr-release-review]
+    paths: [.github/workflows/epr-media-preflight.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      AZURE_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+    steps:
+      - name: Read persistent EPR storage capacity
+        shell: bash
+        run: |
+          python - <<'PY'
+          import base64
+          import json
+          import os
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          profiles = ET.fromstring(os.environ["AZURE_PUBLISH_PROFILE"]).findall("publishProfile")
+          profile = next(p for p in profiles if p.get("publishMethod") == "ZipDeploy")
+          credentials = base64.b64encode((profile.attrib["userName"] + ":" + profile.attrib["userPWD"]).encode()).decode()
+          command = "df -PB1 /home/data /tmp && du -sb /home/data"
+          request = urllib.request.Request(
+              "https://epreporting.scm.azurewebsites.net/api/command",
+              data=json.dumps({"command": command, "dir": "/home/data"}).encode(),
+              headers={"Authorization": "Basic " + credentials, "Content-Type": "application/json"},
+          )
+          with urllib.request.urlopen(request, timeout=100) as response:
+              result = json.load(response)
+          print(result.get("Output", ""))
+          if result.get("ExitCode") != 0:
+              raise SystemExit("Azure storage preflight failed.")
+          PY
