@@ -47632,7 +47632,8 @@ def create_report_server_app(base_dir: Path, folder_raw: str, *, maintenance: bo
 
     register_employee_worklog_routes(app, capacity_paths["db_path"].parent / "worklog_requests")
     register_epr_auth(app, capacity_paths["db_path"].parent / "worklog_requests" / "oauth", set(_resolve_report_html_sources(base_dir)))
-    register_release_review(app, capacity_paths["db_path"].parent / "release_review_data")
+    release_review_root = Path("/home/data") if os.getenv("WEBSITE_SITE_NAME") else capacity_paths["db_path"].parent
+    register_release_review(app, release_review_root / "release_review_data")
     register_usage_analytics(app, capacity_paths["db_path"].parent / USAGE_DB_FILE, base_dir,
                              lambda: _list_performance_teams(capacity_paths["db_path"]))
 

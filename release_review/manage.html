@@ -13,7 +13,15 @@
   <header><a href="/release-review">R&amp;D Release Review</a></header>
   <h1>Manage features</h1>
   <p id="status" role="status" aria-live="polite"></p>
-  <div class="manager-layout">
+  <section id="bootstrap" class="manager-panel" hidden>
+    <h2>Initialize the private review</h2>
+    <form id="bootstrap-form">
+      <label>Prepared feature seed <input required name="seed" type="file" accept=".json,application/json"></label>
+      <label>Overview poster <input required name="poster" type="file" accept=".jpg,.jpeg,image/jpeg"></label>
+      <button>Initialize using EPR storage</button>
+    </form>
+  </section>
+  <div id="manage-content" class="manager-layout" hidden>
     <section aria-label="Feature inventory" class="manager-panel">
       <div class="manager-controls">
         <label>Product <select id="product-filter"><option value="">All products</option></select></label>
@@ -22,6 +30,13 @@
       </div>
       <button id="new-feature" type="button">Add feature</button>
       <button id="overview" type="button">Achievements film</button>
+      <details id="managed-upload">
+        <summary>Upload managed recordings</summary>
+        <label>Select managed_folder <input id="managed-files" type="file" webkitdirectory multiple></label>
+        <button id="upload-managed" type="button">Upload selected recordings</button>
+        <button id="cancel-managed" type="button" disabled>Stop after current recording</button>
+        <p id="batch-status" role="status"></p>
+      </details>
       <ul id="feature-list" aria-label="Features"></ul>
     </section>
     <section class="manager-panel" aria-labelledby="edit-title">

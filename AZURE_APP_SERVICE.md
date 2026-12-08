@@ -372,3 +372,10 @@ Before promoting the [R&D Release Review](RD_RELEASE_REVIEW.md) to production, v
 - The synced Windows path can be used for local verification. The hosted service reads from the Microsoft 365 library using Graph. Verify the copied files exist in the online library before rollout.
 - Copy a reviewed subset of the private `managed-media.json` into EPR's persistent data directory as `approved-managed-media.json`. Include the `overview` entry after verifying the online copy. An approved entry attaches to its feature once. A deleted attachment stays removed on later startups. The viewer receives only EPR playback routes.
 - In the hosted EPR test environment, sign in as a viewer, play and seek the two largest original files, and verify a range response. As superadmin, attach a video and verify the uploaded item goes into the feature's product subfolder. The achievements film uses the Overview folder. Recorded replacements use new item IDs and preserve previously attached files.
+
+### Private EPR App Service media
+
+1. Run the EPR media storage preflight and confirm the persistent mount has room for the selected recordings. The manager rechecks free bytes before starting a batch or individual upload.
+2. On a fresh deployment, open `/release-review/manage` as an EPR superadmin. Initialize the private catalog with the prepared `seed.json` and `poster.jpg`. The recordings and catalog are stored in the persistent `/home/data/release_review_data` tree outside the app package.
+3. Select the local `managed_folder` in Upload managed recordings. The manager maps feature file prefixes to seed keys and maps the Overview directory to the achievements film. Re-run a partial batch to pick up missing attachments.
+4. Verify normal EPR viewers can start and seek in the largest videos. Retain the private OneDrive source copies and manage media storage retention with the EPR application.

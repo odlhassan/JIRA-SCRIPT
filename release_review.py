@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 from threading import RLock
 import time
@@ -81,6 +82,8 @@ def feature_fields(body):
 def register_release_review(app, default_directory):
     directory = Path(os.getenv("EPR_RELEASE_REVIEW_DATA_DIR") or default_directory)
     state_path = directory / "inventory.json"
+    disk_media = directory / "media"
+    disk_marker = directory / "app-service-media.enabled"
     staging = directory / "staging"
     lock = RLock()
     max_bytes = int(os.getenv("EPR_RELEASE_REVIEW_MAX_BYTES", 512 * 1024 * 1024))
@@ -96,6 +99,9 @@ def register_release_review(app, default_directory):
     bootstrap_directory = Path(preview_dir) if local_preview else directory
     seed_path = bootstrap_directory / "seed.json"
     poster_path = bootstrap_directory / "poster.jpg"
+    def disk_enabled():
+        return disk_marker.is_file()
+
     azure = None
     sharepoint = None
     managed_root = Path(managed_path).resolve() if managed_path and local_preview else None
@@ -195,6 +201,7 @@ def register_release_review(app, default_directory):
             result["video_url"] = f"/api/release-review/media/local/{feature['id']}"
         if management:
             result.update({key: feature[key] for key in ("visibility", "sort", "revision")})
+            result["legacy_key"] = feature.get("legacy_key")
         return result
 
     def sorted_features(state):
@@ -273,6 +280,11 @@ def register_release_review(app, default_directory):
             feature, video = target(inventory(), feature_id)
         if not video or video["id"] != asset_id or (feature and feature["visibility"] != "published" and not management):
             abort(404)
+        if video.get("provider") == "app_service":
+            source = disk_media / f"{video['id']}.mp4"
+            if not source.is_file() or source.stat().st_size != video["bytes"]:
+                abort(404)
+            return send_file(source, mimetype="video/mp4", conditional=True, max_age=0)
         size = video["bytes"]
         raw_range = request.headers.get("Range")
         parsed = parse_range_header(raw_range)
@@ -305,11 +317,59 @@ def register_release_review(app, default_directory):
     def release_review_manage_inventory():
         require_manager()
         with lock:
+            if not state_path.is_file() and not seed_path.is_file():
+                return jsonify(needs_bootstrap=True)
             state = inventory()
             overview = state["overview"]
             return jsonify(products=PRODUCTS, features=[viewer_feature(f, True) for f in sorted_features(state)],
                            overview_url=f"/api/release-review/manage/media/overview/{overview['id']}" if overview else None,
-                           chunk_bytes=CHUNK_BYTES, max_bytes=max_bytes, storage_ready=storage_ready)
+                           chunk_bytes=CHUNK_BYTES, max_bytes=max_bytes, storage_ready=storage_ready or disk_enabled())
+
+    @app.post("/api/release-review/manage/bootstrap")
+    def release_review_bootstrap():
+        actor = require_manager()
+        from PIL import Image, UnidentifiedImageError
+
+        length = request.content_length
+        if not length or length > 800_000:
+            return jsonify(error="Select the private seed and JPEG poster, up to 800 KB total."), 400
+        seed_upload, poster_upload = request.files.get("seed"), request.files.get("poster")
+        if not seed_upload or not poster_upload:
+            return jsonify(error="Select the seed JSON and JPEG poster."), 400
+        try:
+            rows = json.load(seed_upload)
+            if not isinstance(rows, list) or not 1 <= len(rows) <= 500:
+                raise ValueError("Invalid feature list.")
+            normalized = []
+            keys = set()
+            for row in rows:
+                key = row["legacy_key"]
+                if not isinstance(key, str) or not re.fullmatch(r"f[1-9][0-9]{0,3}", key) or key in keys:
+                    raise ValueError("Invalid or duplicate seed feature key.")
+                keys.add(key)
+                clean = feature_fields(dict(row, visibility="published", sort=10))
+                clean.pop("visibility")
+                clean.pop("sort")
+                normalized.append(dict(clean, legacy_key=key))
+            with Image.open(poster_upload.stream) as image:
+                if image.format != "JPEG" or image.width * image.height > 12_000_000:
+                    raise ValueError("Invalid JPEG poster.")
+                image.verify()
+            poster_upload.stream.seek(0)
+            poster = poster_upload.read()
+        except (ValueError, TypeError, KeyError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
+            return jsonify(error="The seed or poster is invalid."), 422
+        with lock:
+            if state_path.exists() or seed_path.exists():
+                return jsonify(error="Release Review is already initialized."), 409
+            directory.mkdir(parents=True, exist_ok=True)
+            disk_media.mkdir(exist_ok=True)
+            poster_path.write_bytes(poster)
+            disk_marker.touch()
+            save_private(seed_path, normalized)
+            inventory()
+            audit(actor, "initialized", feature_count=len(normalized))
+        return "", 204
 
     @app.post("/api/release-review/manage/features")
     @app.put("/api/release-review/manage/features/<feature_id>")
@@ -376,12 +436,14 @@ def register_release_review(app, default_directory):
         size = body.get("bytes")
         if type(size) is not int or not 0 < size <= max_bytes:
             return jsonify(error=f"Choose an MP4 up to {max_bytes // (1024 * 1024)} MiB."), 400
-        if not storage_ready:
+        if not (storage_ready or disk_enabled()):
             abort(503, "Release Review video storage is awaiting configuration.")
         with lock:
             feature_id = body["feature_id"]
             feature, previous = target(inventory(), feature_id)
             staging.mkdir(parents=True, exist_ok=True)
+            if disk_enabled() and shutil.disk_usage(staging).free < size:
+                return jsonify(error="EPR storage has insufficient free space for this video."), 507
             for meta in staging.glob("*.json"):
                 if time.time() - meta.stat().st_mtime > UPLOAD_TTL:
                     meta.with_suffix(".part").unlink(missing_ok=True)
@@ -393,6 +455,17 @@ def register_release_review(app, default_directory):
                                         product=feature["product"] if feature else "Overview"))
             path.touch(exist_ok=False)
         return jsonify(id=upload_id), 201
+
+    @app.post("/api/release-review/manage/media-capacity")
+    def release_review_media_capacity():
+        require_manager()
+        body = request.get_json(silent=True)
+        size = body.get("bytes") if isinstance(body, dict) else None
+        if type(size) is not int or size < 0:
+            return jsonify(error="Supply the total byte count for the selected recordings."), 400
+        if disk_enabled() and shutil.disk_usage(directory).free < size:
+            return jsonify(error="EPR storage has insufficient free space for this batch."), 507
+        return "", 204
 
     @app.route("/api/release-review/manage/uploads/<upload_id>", methods=["GET", "PUT", "DELETE"])
     def release_review_upload(upload_id):
@@ -445,6 +518,8 @@ def register_release_review(app, default_directory):
                 if sharepoint_enabled:
                     item_id = sharepoint_media().upload(f"{record['product']}/{upload_id}.mp4", stream, record["bytes"])
                     video.update(provider="sharepoint", item_id=item_id)
+                elif disk_enabled():
+                    video["provider"] = "app_service"
                 else:
                     from azure.storage.blob import ContentSettings
 
@@ -459,6 +534,8 @@ def register_release_review(app, default_directory):
                 feature, old = target(state, record["feature_id"])
                 if (old["id"] if old else None) != record["previous"]:
                     return jsonify(error="The active video changed during this upload. Reload before replacing it."), 409
+                if video.get("provider") == "app_service":
+                    verifying.rename(disk_media / f"{upload_id}.mp4")
                 replace_video(state, feature, video)
                 audit(actor, "video_published", feature_id=record["feature_id"], asset_id=upload_id)
             return jsonify(duration=seconds)

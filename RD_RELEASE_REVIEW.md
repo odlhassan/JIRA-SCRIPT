@@ -20,14 +20,14 @@ EPR viewers can browse what the five product teams built during the September to
 
 Use the product menu and search to narrow the inventory. Play the overview above the timeline or play an individual feature video inside its card. Opening one video pauses the other videos. On mobile the product menu scrolls sideways and video cards stack.
 
-As superadmin, open Manage features to find an existing feature or create a draft. The saved publication state controls viewer visibility. Select an MP4 and watch its preview before choosing Attach video. EPR validates the recording and stores it in the configured private SharePoint library or Azure Blob container. If validation fails, the currently attached video stays active. The manager can play the current attachment, including a draft's attachment. Removing it requires confirmation.
+As superadmin, open Manage features to find an existing feature or create a draft. The saved publication state controls viewer visibility. Select an MP4 and watch its preview before choosing Attach video. EPR validates the recording and stores it in the configured private SharePoint library, Azure Blob container, or EPR App Service persistent media directory. If validation fails, the currently attached video stays active. The manager can play the current attachment, including a draft's attachment. Removing it requires confirmation.
 
 ## Front-end UI Fields
 
 - **Viewer** · Product menu, achievements film, search across product, feature title and brief, month buttons, inclusive From and To dates, Include undated features, All dates, Clear filters, and counts and result groups.
 - **Inventory manager** · Product, Publication, and Video filters. Add feature creates a draft by default. Achievements film manages the overview separately.
 - **Feature editor** · Product from the five release products, title up to 240 characters, brief up to 1,800 characters, up to 12 date entries using `YYYY-MM-DD` or `YYYY-MM-DD to YYYY-MM-DD`, sort order 0–99999, and Draft, Published, or Archived visibility. Lower sort orders appear first within a product. Save feature reports a conflict if another change has updated the record.
-- **Video editor** · Current video, MP4 file picker, local preview, Attach video, upload progress, Cancel upload, and Remove video. Failed uploads can be retried from the picker. Each transfer uses 4 MiB chunks and the configurable default maximum is 512 MiB. Cancel applies to the upload phase.
+- **Video editor** · Current video, MP4 file picker, local preview, Attach video, upload progress, Cancel upload, and Remove video. Failed uploads can be retried from the picker. The manager can also initialize a private catalog and select `managed_folder` for a batch upload. The batch skips attachments that already exist and can stop after the current recording. Each transfer uses 4 MiB chunks and the configurable default maximum is 512 MiB. Cancel applies to the upload phase.
 
 ## Script Files
 

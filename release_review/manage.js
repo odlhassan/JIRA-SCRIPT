@@ -18,11 +18,13 @@
   let previewUrl;
   let csrf;
   let upload;
+  let batchRunning = false;
+  let stopBatch = false;
 
   async function api(path, {body, method = 'GET', signal} = {}) {
     const headers = {};
     if (csrf && method !== 'GET') headers['X-EPR-CSRF'] = csrf;
-    if (body && !(body instanceof Blob)) {
+    if (body && !(body instanceof Blob) && !(body instanceof FormData)) {
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(body);
     }
@@ -85,7 +87,7 @@
   }
 
   function select(id, force = false) {
-    if (upload && !force) {
+    if ((upload || batchRunning) && !force) {
       status('Finish or cancel the current video upload before choosing another feature.');
       return;
     }
@@ -162,20 +164,8 @@
     videoStatus('This file could not be previewed. Choose an H.264 MP4.');
   });
 
-  attach.addEventListener('click', async () => {
-    const file = input.files[0];
-    const controller = new AbortController();
+  async function uploadFile(file, featureId, controller, onProgress, onValidate) {
     const signal = controller.signal;
-    const featureId = activeId;
-    upload = {controller};
-    attach.disabled = true;
-    input.disabled = true;
-    form.querySelector('button').disabled = true;
-    remove.disabled = true;
-    cancel.disabled = false;
-    progress.hidden = false;
-    progress.value = 0;
-    videoStatus('Uploading video...');
     let path;
     try {
       const started = await api('/uploads', {method: 'POST', body: {feature_id: featureId, bytes: file.size}, signal});
@@ -192,16 +182,38 @@
           retries += 1;
           offset = error.offset ?? (await api(path, {signal})).offset;
         }
-        progress.value = (offset / file.size) * 100;
+        onProgress(Math.round((offset / file.size) * 100));
       }
-      cancel.disabled = true;
-      videoStatus('Validating the recording and saving it to the media library...');
+      onValidate();
       await api(path + '/finish', {method: 'POST', signal});
+    } catch (error) {
+      if (path) await api(path, {method: 'DELETE'}).catch(() => {});
+      throw error;
+    }
+  }
+
+  attach.addEventListener('click', async () => {
+    const file = input.files[0];
+    const controller = new AbortController();
+    const featureId = activeId;
+    upload = {controller};
+    attach.disabled = true;
+    input.disabled = true;
+    form.querySelector('button').disabled = true;
+    remove.disabled = true;
+    cancel.disabled = false;
+    progress.hidden = false;
+    progress.value = 0;
+    videoStatus('Uploading video...');
+    try {
+      await uploadFile(file, featureId, controller, percent => { progress.value = percent; }, () => {
+        cancel.disabled = true;
+        videoStatus('Validating the recording and saving it to the media library...');
+      });
       await refresh(featureId);
       videoStatus('Video attached.');
     } catch (error) {
-      if (path) await api(path, {method: 'DELETE'}).catch(() => {});
-      videoStatus(signal.aborted ? 'Upload canceled.' : error.message + ' Select Attach video to retry.');
+      videoStatus(controller.signal.aborted ? 'Upload canceled.' : error.message + ' Select Attach video to retry.');
       attach.disabled = false;
     } finally {
       upload = null;
@@ -210,6 +222,67 @@
       form.querySelector('button').disabled = false;
       remove.disabled = false;
     }
+  });
+
+  const batchInput = byId('managed-files');
+  const batchStart = byId('upload-managed');
+  const batchCancel = byId('cancel-managed');
+  const batchStatus = byId('batch-status');
+  batchStart.addEventListener('click', async () => {
+    if (batchRunning || upload) return;
+    const files = [...batchInput.files];
+    const byKey = new Map();
+    const rows = new Map(inventory.features.map(row => [row.legacy_key, row]));
+    for (const file of files) {
+      if (!/\.mp4$/i.test(file.name)) continue;
+      const match = /^(f[0-9]+) - /.exec(file.name);
+      const key = file.webkitRelativePath.split('/').at(-2) === 'Overview' ? 'overview' : match?.[1];
+      if (key === 'overview' && !inventory.overview_url) byKey.set('overview', file);
+      else if (rows.get(key) && !rows.get(key).video_url) byKey.set(rows.get(key).id, file);
+    }
+    if (!byKey.size) {
+      batchStatus.textContent = 'No new managed recordings match features awaiting video.';
+      return;
+    }
+    batchRunning = true;
+    stopBatch = false;
+    batchStart.disabled = true;
+    batchCancel.disabled = false;
+    byId('video-tools').hidden = true;
+    form.hidden = true;
+    let completed = 0;
+    const failed = [];
+    try {
+      const bytes = [...byKey.values()].reduce((total, file) => total + file.size, 0);
+      await api('/media-capacity', {method: 'POST', body: {bytes}});
+      for (const [id, file] of byKey) {
+        if (stopBatch) break;
+        const label = `Recording ${completed + failed.length + 1} of ${byKey.size}`;
+        batchStatus.textContent = label + ': ' + file.name;
+        try {
+          await uploadFile(file, id, new AbortController(),
+            percent => { batchStatus.textContent = `${label}: ${percent}% uploaded`; },
+            () => { batchStatus.textContent = label + ': validating MP4'; });
+          completed += 1;
+        } catch (error) {
+          failed.push(`${file.name} (${error.message})`);
+          if (error.status === 401 || error.status === 403 || error.status === 507) break;
+        }
+      }
+      await refresh(activeId);
+      const summary = `${completed} of ${byKey.size} recordings attached.`;
+      batchStatus.textContent = failed.length ? summary + ' Failed: ' + failed.join('; ') : summary;
+    } catch (error) {
+      batchStatus.textContent = error.message;
+    } finally {
+      batchRunning = false;
+      batchStart.disabled = false;
+      batchCancel.disabled = true;
+    }
+  });
+  batchCancel.addEventListener('click', () => {
+    stopBatch = true;
+    batchCancel.disabled = true;
   });
 
   cancel.addEventListener('click', () => upload?.controller.abort());
@@ -231,6 +304,12 @@
       const identity = await fetch('/api/auth/me').then(response => response.json());
       csrf = identity.user.csrf_token;
       inventory = await api('');
+      if (inventory.needs_bootstrap) {
+        byId('bootstrap').hidden = false;
+        return;
+      }
+      byId('manage-content').hidden = false;
+      byId('managed-upload').hidden = !inventory.storage_ready;
       for (const product of inventory.products) {
         fields.product.add(new Option(product));
         filters[0].add(new Option(product));
@@ -243,6 +322,19 @@
       status(error.message);
     }
   }
+
+  byId('bootstrap-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button');
+    button.disabled = true;
+    try {
+      await api('/bootstrap', {method: 'POST', body: new FormData(event.currentTarget)});
+      location.reload();
+    } catch (error) {
+      status(error.message);
+      button.disabled = false;
+    }
+  });
 
   start();
 })();

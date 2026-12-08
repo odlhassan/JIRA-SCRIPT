@@ -1,4 +1,5 @@
 from datetime import date
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -186,6 +187,44 @@ class ReleaseReviewTests(unittest.TestCase):
             upstream.close.assert_called_once()
         self.assertEqual(client.delete(ADMIN + "/video/" + row["id"], headers=ORIGIN).status_code, 204)
         self.assertNotIn("video_url", client.get(API).json["features"][0])
+
+    def test_private_bootstrap_and_app_service_range_playback(self):
+        from PIL import Image
+
+        self.login()
+        data = self.root / "data"
+        (data / "seed.json").unlink()
+        with patch.dict(os.environ, EPR_RELEASE_REVIEW_BLOB_URL="", EPR_RELEASE_REVIEW_CONTAINER=""):
+            app = Flask(__name__, static_folder=None)
+            app.testing = True
+            register_epr_auth(app, self.oauth, set())
+            register_release_review(app, data)
+        client = app.test_client()
+        client.set_cookie("epr_jira_session", "a" * 64)
+        self.assertTrue(client.get(ADMIN).json["needs_bootstrap"])
+        self.assertEqual(client.get(API).status_code, 503)
+        poster = BytesIO()
+        Image.new("RGB", (4, 4)).save(poster, "JPEG")
+        poster.seek(0)
+        seed = [dict(self.seed[0], legacy_key="f1")]
+        response = client.post(ADMIN + "/bootstrap", data={
+            "seed": (BytesIO(json.dumps(seed).encode()), "seed.json"),
+            "poster": (poster, "poster.jpg"),
+        }, headers=ORIGIN)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(client.post(ADMIN + "/media-capacity", json={"bytes": 10}, headers=ORIGIN).status_code, 204)
+        row = client.get(ADMIN).json["features"][0]
+        start = client.post(ADMIN + "/uploads", json={"feature_id": row["id"], "bytes": 10}, headers=ORIGIN)
+        path = ADMIN + "/uploads/" + start.json["id"]
+        client.put(path + "?offset=0", data=b"0123456789", headers=ORIGIN)
+        with patch("release_review.validate_video", return_value=12.5):
+            self.assertEqual(client.post(path + "/finish", headers=ORIGIN).status_code, 200)
+        url = client.get(API).json["features"][0]["video_url"]
+        with client.get(url, headers={"Range": "bytes=3-5"}) as response:
+            self.assertEqual((response.status_code, response.data, response.mimetype), (206, b"345", "video/mp4"))
+        self.assertTrue((data / "media" / (start.json["id"] + ".mp4")).exists())
+        self.assertEqual(client.delete(ADMIN + "/video/" + row["id"], headers=ORIGIN).status_code, 204)
+        self.assertEqual(client.get(url).status_code, 404)
 
     def test_invalid_file_is_rejected_before_decoding(self):
         fake = self.root / "fake.mp4"
