@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Manage R&amp;D Release Review</title>
+  <link rel="stylesheet" href="/release-review-assets/review.css">
+  <script defer src="/release-review-assets/manage.js"></script>
+</head>
+<body>
+<main class="manager">
+  <header><a href="/release-review">R&amp;D Release Review</a></header>
+  <h1>Manage features</h1>
+  <p id="status" role="status" aria-live="polite"></p>
+  <div class="manager-layout">
+    <section aria-label="Feature inventory" class="manager-panel">
+      <div class="manager-controls">
+        <label>Product <select id="product-filter"><option value="">All products</option></select></label>
+        <label>Publication <select id="visibility-filter"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
+        <label>Video <select id="video-filter"><option value="">All features</option><option value="with">With video</option><option value="without">Without video</option></select></label>
+      </div>
+      <button id="new-feature" type="button">Add feature</button>
+      <button id="overview" type="button">Achievements film</button>
+      <ul id="feature-list" aria-label="Features"></ul>
+    </section>
+    <section class="manager-panel" aria-labelledby="edit-title">
+      <h2 id="edit-title">Select a feature</h2>
+      <form id="feature-form" hidden>
+        <label>Title <input name="title" required maxlength="240"></label>
+        <label>Product <select name="product" required></select></label>
+        <label>Brief <textarea name="brief" required maxlength="1800" rows="4"></textarea></label>
+        <label>Reported dates <textarea name="dates" rows="2" aria-describedby="dates-help"></textarea></label>
+        <p id="dates-help">Use one YYYY-MM-DD date or YYYY-MM-DD to YYYY-MM-DD range per line. Leave blank when unknown.</p>
+        <div class="manager-controls">
+          <label>Sort order <input name="sort" type="number" min="0" max="99999" required></label>
+          <label>Publication <select name="visibility"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+        </div>
+        <button>Save feature</button>
+      </form>
+      <section id="video-tools" hidden>
+        <h3>Video</h3>
+        <video id="active-video" controls playsinline preload="metadata" hidden aria-label="Currently attached video"></video>
+        <p id="video-help"></p>
+        <label>Choose an MP4 <input id="video-file" type="file" accept="video/mp4,.mp4" aria-describedby="video-help"></label>
+        <video id="preview" controls playsinline preload="metadata" hidden aria-label="Preview of selected file"></video>
+        <progress id="upload-progress" max="100" value="0" hidden aria-label="Video upload progress"></progress>
+        <p id="upload-status" role="status"></p>
+        <button id="attach" type="button" disabled>Attach video</button>
+        <button id="cancel" type="button" disabled>Cancel upload</button>
+        <button id="remove" type="button" hidden>Remove video</button>
+      </section>
+    </section>
+  </div>
+</main>
+</body>
+</html>

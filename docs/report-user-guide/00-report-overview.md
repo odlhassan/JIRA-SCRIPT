@@ -62,3 +62,5 @@ report readers. See [canonical refresh maintenance](../../CANONICAL_COLOSSAL_FET
 for data flow, preserved tables, temporary disk-space requirements, and testing.
 
 Team Worklog Hours provides an employee-by-date matrix of counted Jira worklogs and RLT leave. See [Team Worklog Hours](screens/19-team-worklog-hours.md).
+
+The **R&D Release Review** report brings together feature briefs and individual demos by product. Its timeline filters by recorded dates, and the achievements film is available above the feature inventory. See [R&D Release Review](../../RD_RELEASE_REVIEW.md).

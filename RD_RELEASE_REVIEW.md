@@ -1,0 +1,57 @@
+# R&D Release Review
+
+## Business Logic
+
+The review opens at `/release-review` from EPR Reports. The seed adds 79 features across OmniConnect (35), Fintech Fuel (21), Digital Log (10), OmniChat (10), and OmniDocs (3). Each record has its own EPR ID. Seeding uses the legacy key to recognize existing features, including archived records, and preserves edits on restart. The total shows published feature rows. The separate achievements film does not affect the feature-video count.
+
+The viewer shows published features. Each feature with an attached video appears in Feature videos. Published features without a video appear in More features. Date filters include a feature when any recorded interval overlaps the selected range. The Include undated features toggle controls rows with no dates. Month and manual date changes turn off inclusion of undated features. All dates and Clear filters restore it.
+
+## Business Cases
+
+EPR viewers can browse what the five product teams built during the September to December 2026 review and watch full feature demonstrations. The EPR superadmin can maintain briefs and the media inventory as recordings are cleared for the EPR audience.
+
+## Examples
+
+- The October–November example in the private seed appears once in the total and matches both October 27 and November 12.
+- A feature with a date range from October 1 to November 30 appears in either October or November. A feature with no dates appears only when Include undated features is on.
+- Removing an uploaded video from a published feature immediately moves its card to More features. An archived or draft feature is visible in management only.
+
+## Explanations
+
+Use the product menu and search to narrow the inventory. Play the overview above the timeline or play an individual feature video inside its card. Opening one video pauses the other videos. On mobile the product menu scrolls sideways and video cards stack.
+
+As superadmin, open Manage features to find an existing feature or create a draft. The saved publication state controls viewer visibility. Select an MP4 and watch its preview before choosing Attach video. EPR validates the recording and sends it to private Blob storage. If validation fails, the currently attached video stays active. The manager can play the current attachment, including a draft's attachment. Removing it requires confirmation.
+
+## Front-end UI Fields
+
+- **Viewer** · Product menu, achievements film, search across product, feature title and brief, month buttons, inclusive From and To dates, Include undated features, All dates, Clear filters, and counts and result groups.
+- **Inventory manager** · Product, Publication, and Video filters. Add feature creates a draft by default. Achievements film manages the overview separately.
+- **Feature editor** · Product from the five release products, title up to 240 characters, brief up to 1,800 characters, up to 12 date entries using `YYYY-MM-DD` or `YYYY-MM-DD to YYYY-MM-DD`, sort order 0–99999, and Draft, Published, or Archived visibility. Lower sort orders appear first within a product. Save feature reports a conflict if another change has updated the record.
+- **Video editor** · Current video, MP4 file picker, local preview, Attach video, upload progress, Cancel upload, and Remove video. Failed uploads can be retried from the picker. Each transfer uses 4 MiB chunks and the configurable default maximum is 512 MiB. Cancel applies to the upload phase.
+
+## Script Files
+
+- `release_review.py` handles viewer, admin, validation, uploads and byte ranges.
+- `release_review/` contains the viewer and superadmin HTML, CSS and JavaScript. The supplied seed and overview poster ship separately as private runtime files.
+- `tools/prepare_release_review.py` prepares the normalized catalog, poster and overview from the ZIP in a private directory outside the checkout.
+- `tests/test_release_review_browser.cjs` verifies desktop and emulated mobile playback against a running localhost preview.
+- `tests/test_release_review.py` covers authorization, seeding, revision conflicts, uploads, range reads, replacement and removal.
+
+## Dependent & Impacted Files
+
+`report_server.py` registers the module and supplies the persistent data location. `epr_auth.py` enforces EPR sessions, CSRF protection and the existing superadmin role. `shared-nav.js` and its served copy link the viewer under Reports. The Azure deploy workflow checks all module assets before making the package. See [Azure setup](AZURE_APP_SERVICE.md#rd-release-review).
+
+## Table Schema
+
+This module uses EPR's atomic private JSON pattern. The persistent `inventory.json` holds feature IDs, legacy keys for seeded rows, product, title, brief, date ranges, sort order, visibility, revision, and optional active video metadata. The overview has its own video reference. Each video record contains an opaque ID, Blob key, validated duration, byte count, and SHA-256 checksum. Audit actions use the existing EPR audit file. There is no SQLite migration.
+
+## Data Flow
+
+1. The first authorized inventory request reconciles the private runtime seed into the persistent inventory.
+2. The viewer receives display fields and authenticated media URLs. EPR checks publication and selected asset identity on every read. The streaming endpoint forwards the requested byte range to Blob and serves MP4 inline.
+3. The superadmin uploads the selected MP4 in retryable chunks to private temporary storage. The server checks the container and codecs and decodes the full file. EPR uploads the validated bytes under a fresh Blob name with the checksum metadata.
+4. EPR compares the active asset with the version seen when the replacement started. If it still matches, it atomically updates the pointer and records the action in the EPR audit log. The old Blob remains available to storage operators for the agreed rollback retention period.
+
+## Local preview
+
+Prepare the three private inputs with `python tools/prepare_release_review.py <handoff-zip> <private-directory>`. The command removes internal source map metadata from the seed, preserves all 79 briefs and copies the real overview and its poster. In a local environment with EPR auth disabled, set `EPR_RELEASE_REVIEW_LOCAL_PREVIEW` to that directory. Start `python run_server.py --no-sync --keep-cache --port 3127` and open `http://127.0.0.1:3127/release-review`. The loopback preview uses the real overview film and the feature inventory. Azure never uses this preview setting.

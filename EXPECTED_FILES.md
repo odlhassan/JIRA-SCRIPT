@@ -52,3 +52,8 @@ Verification: `tests/test_canonical_storage.py`. See
 Team Worklog Hours requires `generate_team_worklog_hours_report.py` and `team_worklog_hours.js`; the generated `team_worklog_hours_report.html` is served through the shared report server.
 
 Team Worklog Hours live updates also require `team_worklog_live.py`, `worklog_tally.py`, and `live_rlt_leave.py`.
+
+## R&D Release Review
+
+- `release_review.py` and `release_review/` provide the viewer and manager. Provision the private seed and poster in EPR runtime storage. The Azure workflow checks the assets during packaging.
+- Release Review inventory and temporary uploads belong in the private runtime data directory. The original MP4s and Windows source mapping stay outside the Git checkout. See [R&D Release Review](RD_RELEASE_REVIEW.md).

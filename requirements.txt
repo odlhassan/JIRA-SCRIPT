@@ -6,3 +6,6 @@ gunicorn>=21.2.0
 Pillow>=10.0.0
 reportlab>=4.2,<5
 tzdata>=2025.2
+azure-identity>=1.17,<2
+azure-storage-blob>=12.22,<13
+imageio-ffmpeg>=0.6,<0.7

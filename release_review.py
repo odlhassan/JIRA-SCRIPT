@@ -1,0 +1,403 @@
+"""R&D Release Review with EPR authorization and private, versioned MP4 assets."""
+
+from datetime import date
+from hashlib import file_digest
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from threading import RLock
+import time
+from uuid import uuid4
+
+from flask import Response, abort, g, jsonify, request, send_file
+from werkzeug.http import parse_range_header
+
+from jira_oauth import save_private
+
+ASSETS = Path(__file__).with_name("release_review")
+PRODUCTS = ("OmniConnect", "Fintech Fuel", "Digital Log", "OmniChat", "OmniDocs")
+CHUNK_BYTES = 4 * 1024 * 1024
+UPLOAD_TTL = 86400
+ASSET_FILES = {"review.css", "review.js", "manage.js"}
+
+
+def validate_video(path):
+    import imageio_ffmpeg
+
+    with path.open("rb") as source:
+        header = source.read(32)
+    if len(header) < 16 or header[4:8] != b"ftyp" or header[8:12] == b"qt  ":
+        raise ValueError("Choose an MP4 file.")
+    try:
+        result = subprocess.run(
+            [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-xerror", "-i", str(path),
+             "-map", "0:v:0", "-map", "0:a:0?", "-f", "null", "-"],
+            capture_output=True, text=True, errors="replace", timeout=180, check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Video validation timed out. Try a fast-start H.264/AAC MP4.") from exc
+    # Read input stream declarations only. ffmpeg's null output declares different codecs.
+    description = result.stderr.partition("Stream mapping:")[0]
+    duration = re.search(r"Duration: (\d+):(\d+):([\d.]+)", description)
+    codecs = re.findall(r"Video: (\w+)", description)
+    audio = re.findall(r"Audio: (\w+)", description)
+    if result.returncode or not duration or not codecs or codecs[0] != "h264" or (audio and audio[0] != "aac"):
+        raise ValueError("The complete file must decode as an H.264 MP4 with AAC audio when present.")
+    hours, minutes, seconds = map(float, duration.groups())
+    return round(hours * 3600 + minutes * 60 + seconds, 2)
+
+
+def feature_fields(body):
+    if not isinstance(body, dict):
+        raise ValueError("Supply feature details.")
+    result = {}
+    for field, limit in (("title", 240), ("brief", 1800)):
+        value = body.get(field)
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            raise ValueError(f"Enter a {field} of up to {limit} characters.")
+        result[field] = value.strip()
+    product, visibility, order = (body.get(key) for key in ("product", "visibility", "sort"))
+    if product not in PRODUCTS or visibility not in ("published", "draft", "archived"):
+        raise ValueError("Choose a product and publication status.")
+    if type(order) is not int or not 0 <= order <= 99999:
+        raise ValueError("Enter a sort order from 0 to 99999.")
+    ranges = body.get("recorded_date_ranges")
+    if not isinstance(ranges, list) or len(ranges) > 12:
+        raise ValueError("Enter up to 12 date ranges.")
+    dates = []
+    for item in ranges:
+        if not isinstance(item, list) or len(item) not in (1, 2):
+            raise ValueError("Enter a start date and optional end date.")
+        parsed = [date.fromisoformat(value).isoformat() for value in item if isinstance(value, str)]
+        if parsed != item or parsed[0] > parsed[-1]:
+            raise ValueError("Use ISO dates in ascending order.")
+        dates.append(parsed)
+    return dict(result, product=product, visibility=visibility, sort=order, recorded_date_ranges=dates)
+
+
+def register_release_review(app, default_directory):
+    directory = Path(os.getenv("EPR_RELEASE_REVIEW_DATA_DIR") or default_directory)
+    state_path = directory / "inventory.json"
+    staging = directory / "staging"
+    lock = RLock()
+    max_bytes = int(os.getenv("EPR_RELEASE_REVIEW_MAX_BYTES", 512 * 1024 * 1024))
+    account_url = os.getenv("EPR_RELEASE_REVIEW_BLOB_URL", "").rstrip("/")
+    container_name = os.getenv("EPR_RELEASE_REVIEW_CONTAINER", "")
+    preview_dir = os.getenv("EPR_RELEASE_REVIEW_LOCAL_PREVIEW")
+    local_preview = bool(preview_dir and not os.getenv("WEBSITE_SITE_NAME") and not app.config["EPR_AUTH_ENABLED"])
+    bootstrap_directory = Path(preview_dir) if local_preview else directory
+    seed_path = bootstrap_directory / "seed.json"
+    poster_path = bootstrap_directory / "poster.jpg"
+    azure = None
+
+    def container():
+        nonlocal azure
+        if not account_url or not container_name:
+            abort(503, "Release Review video storage is awaiting configuration.")
+        with lock:
+            if azure is None:
+                from azure.identity import ManagedIdentityCredential
+                from azure.storage.blob import ContainerClient
+
+                azure = ContainerClient(account_url, container_name, credential=ManagedIdentityCredential(),
+                                        retry_total=2, connection_timeout=10, read_timeout=30)
+        return azure
+
+    def save(state):
+        directory.mkdir(parents=True, exist_ok=True)
+        save_private(state_path, state)
+
+    def inventory():
+        state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"features": {}, "overview": None}
+        if not seed_path.is_file() and not state_path.is_file():
+            abort(503, "Release Review is awaiting its private feature inventory.")
+        seed = json.loads(seed_path.read_text(encoding="utf-8")) if seed_path.is_file() else []
+        existing = {f.get("legacy_key") for f in state["features"].values()}
+        added = False
+        for order, fields in enumerate(seed, 1):
+            if fields["legacy_key"] not in existing:
+                feature_id = uuid4().hex
+                state["features"][feature_id] = dict(feature_fields(dict(fields, sort=order * 10, visibility="published")),
+                                                     legacy_key=fields["legacy_key"], id=feature_id, video=None, revision=1)
+                added = True
+        if added:
+            save(state)
+        return state
+
+    def require_viewer():
+        if not getattr(g, "epr_user", None) and not (local_preview and request.remote_addr in {"127.0.0.1", "::1"}):
+            abort(403)
+
+    def require_manager():
+        user = getattr(g, "epr_user", {})
+        if not user.get("is_superadmin"):
+            abort(403)
+        return user["account_id"]
+
+    def audit(actor, action, **fields):
+        app.extensions["epr_audit"]("release_review_" + action, actor, **fields)
+
+    def viewer_feature(feature, management=False):
+        keys = ("id", "product", "title", "brief", "recorded_date_ranges")
+        result = {key: feature[key] for key in keys}
+        video = feature["video"]
+        if video:
+            prefix = "/api/release-review/manage/media" if management else "/api/release-review/media"
+            result["video_url"] = f"{prefix}/{feature['id']}/{video['id']}"
+        if management:
+            result.update({key: feature[key] for key in ("visibility", "sort", "revision")})
+        return result
+
+    def sorted_features(state):
+        return sorted(state["features"].values(), key=lambda f: (f["sort"], f["title"].casefold(), f["id"]))
+
+    def target(state, feature_id):
+        if feature_id == "overview":
+            return None, state["overview"]
+        feature = state["features"].get(feature_id)
+        if not feature:
+            abort(404)
+        return feature, feature["video"]
+
+    @app.get("/release-review")
+    def release_review_page():
+        require_viewer()
+        return send_file(ASSETS / "index.html")
+
+    @app.get("/release-review/manage")
+    def release_review_manager():
+        require_manager()
+        return send_file(ASSETS / "manage.html")
+
+    @app.get("/release-review-assets/<name>")
+    def release_review_asset(name):
+        require_viewer()
+        if name == "manage.js":
+            require_manager()
+        if name == "poster.jpg" and poster_path.is_file():
+            return send_file(poster_path)
+        if name not in ASSET_FILES:
+            abort(404)
+        return send_file(ASSETS / name)
+
+    @app.get("/api/release-review")
+    def release_review_inventory():
+        require_viewer()
+        with lock:
+            state = inventory()
+            overview = state["overview"]
+            overview_url = f"/api/release-review/media/overview/{overview['id']}" if overview else None
+            if not overview_url and local_preview and (Path(preview_dir) / "achievements.mp4").is_file():
+                overview_url = "/api/release-review/media/local-overview"
+            return jsonify(products=PRODUCTS, overview_url=overview_url,
+                           can_manage=bool(getattr(g, "epr_user", {}).get("is_superadmin")),
+                           features=[viewer_feature(f) for f in sorted_features(state) if f["visibility"] == "published"])
+
+    @app.get("/api/release-review/media/local-overview")
+    def release_review_local_overview():
+        require_viewer()
+        if not local_preview or request.headers.get("Sec-Fetch-Site") in {"same-site", "cross-site"}:
+            abort(404)
+        source = Path(preview_dir) / "achievements.mp4"
+        if not source.is_file():
+            abort(404)
+        response = send_file(source, mimetype="video/mp4", conditional=True)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.get("/api/release-review/media/<feature_id>/<asset_id>")
+    @app.get("/api/release-review/manage/media/<feature_id>/<asset_id>")
+    def release_review_stream(feature_id, asset_id):
+        require_viewer()
+        management = request.path.startswith("/api/release-review/manage/")
+        if management:
+            require_manager()
+        with lock:
+            feature, video = target(inventory(), feature_id)
+        if not video or video["id"] != asset_id or (feature and feature["visibility"] != "published" and not management):
+            abort(404)
+        size = video["bytes"]
+        raw_range = request.headers.get("Range")
+        parsed = parse_range_header(raw_range)
+        bounds = parsed.range_for_length(size) if parsed else None
+        if raw_range and not bounds:
+            return Response(status=416, headers={"Content-Range": f"bytes */{size}"})
+        start, end = bounds or (0, size)
+        headers = {"Accept-Ranges": "bytes", "Content-Length": str(end - start), "Cache-Control": "private, no-store"}
+        if bounds:
+            headers["Content-Range"] = f"bytes {start}-{end - 1}/{size}"
+        chunks = None
+        if request.method != "HEAD":
+            from azure.core.exceptions import AzureError
+
+            try:
+                chunks = container().get_blob_client(video["blob"]).download_blob(offset=start, length=end-start).chunks()
+            except AzureError as exc:
+                app.logger.warning("Release Review video stream unavailable (%s)", type(exc).__name__)
+                abort(503, "Video storage is unavailable.")
+        return Response(chunks, 206 if bounds else 200, headers, mimetype="video/mp4")
+
+    @app.get("/api/release-review/manage")
+    def release_review_manage_inventory():
+        require_manager()
+        with lock:
+            state = inventory()
+            overview = state["overview"]
+            return jsonify(products=PRODUCTS, features=[viewer_feature(f, True) for f in sorted_features(state)],
+                           overview_url=f"/api/release-review/manage/media/overview/{overview['id']}" if overview else None,
+                           chunk_bytes=CHUNK_BYTES, max_bytes=max_bytes, storage_ready=bool(account_url and container_name))
+
+    @app.post("/api/release-review/manage/features")
+    @app.put("/api/release-review/manage/features/<feature_id>")
+    def release_review_save_feature(feature_id=None):
+        actor = require_manager()
+        if feature_id == "overview":
+            abort(404)
+        body = request.get_json(silent=True)
+        try:
+            fields = feature_fields(body)
+        except (ValueError, TypeError):
+            return jsonify(error="Check the title, brief, product, dates, sort order, and publication status."), 400
+        with lock:
+            state = inventory()
+            if feature_id:
+                feature, _ = target(state, feature_id)
+                if feature["revision"] != body.get("revision"):
+                    return jsonify(error="This feature changed. Reload it before editing."), 409
+            else:
+                feature_id = uuid4().hex
+                feature = state["features"][feature_id] = dict(id=feature_id, revision=0, video=None)
+            feature.update(fields, revision=feature["revision"] + 1)
+            save(state)
+            audit(actor, "feature_saved", feature_id=feature_id, visibility=feature["visibility"])
+            return jsonify(viewer_feature(feature, True))
+
+    def replace_video(state, feature, video):
+        if feature is not None:
+            feature.update(video=video, revision=feature["revision"] + 1)
+        else:
+            state["overview"] = video
+        save(state)
+
+    @app.delete("/api/release-review/manage/video/<feature_id>")
+    def release_review_remove_video(feature_id):
+        actor = require_manager()
+        with lock:
+            state = inventory()
+            feature, video = target(state, feature_id)
+            replace_video(state, feature, None)
+            audit(actor, "video_removed", feature_id=feature_id, asset_id=video["id"] if video else None)
+        return "", 204
+
+    def upload_paths(upload_id):
+        if not re.fullmatch("[a-f0-9]{32}", upload_id):
+            abort(404)
+        return staging / f"{upload_id}.json", staging / f"{upload_id}.part"
+
+    def get_upload(upload_id, actor):
+        metadata, path = upload_paths(upload_id)
+        if not metadata.is_file() or not path.is_file():
+            abort(404)
+        record = json.loads(metadata.read_text(encoding="utf-8"))
+        if record["actor"] != actor or time.time() - record["started"] > UPLOAD_TTL:
+            abort(404)
+        return record, metadata, path
+
+    @app.post("/api/release-review/manage/uploads")
+    def release_review_begin_upload():
+        actor = require_manager()
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or not isinstance(body.get("feature_id"), str):
+            return jsonify(error="Choose a feature or the overview film."), 400
+        size = body.get("bytes")
+        if type(size) is not int or not 0 < size <= max_bytes:
+            return jsonify(error=f"Choose an MP4 up to {max_bytes // (1024 * 1024)} MiB."), 400
+        container()
+        with lock:
+            feature_id = body["feature_id"]
+            _, previous = target(inventory(), feature_id)
+            staging.mkdir(parents=True, exist_ok=True)
+            for meta in staging.glob("*.json"):
+                if time.time() - meta.stat().st_mtime > UPLOAD_TTL:
+                    meta.with_suffix(".part").unlink(missing_ok=True)
+                    meta.unlink(missing_ok=True)
+            upload_id = uuid4().hex
+            metadata, path = upload_paths(upload_id)
+            save_private(metadata, dict(actor=actor, feature_id=feature_id, bytes=size, started=time.time(),
+                                        previous=previous["id"] if previous else None))
+            path.touch(exist_ok=False)
+        return jsonify(id=upload_id), 201
+
+    @app.route("/api/release-review/manage/uploads/<upload_id>", methods=["GET", "PUT", "DELETE"])
+    def release_review_upload(upload_id):
+        actor = require_manager()
+        with lock:
+            record, metadata, path = get_upload(upload_id, actor)
+            offset = path.stat().st_size
+            if request.method == "DELETE":
+                path.unlink()
+                metadata.unlink()
+                return "", 204
+            if request.method == "PUT":
+                if request.args.get("offset", type=int) != offset:
+                    return jsonify(offset=offset, error="Upload offset changed. Resume from the reported offset."), 409
+                length = request.content_length
+                if not length or length > min(CHUNK_BYTES, record["bytes"] - offset):
+                    return jsonify(error="Invalid upload chunk length."), 400
+                chunk = request.get_data(cache=False)
+                if len(chunk) != length:
+                    return jsonify(error="Incomplete upload chunk."), 400
+                with path.open("ab") as stream:
+                    try:
+                        stream.write(chunk)
+                    except OSError:
+                        stream.truncate(offset)
+                        raise
+                offset += length
+        return jsonify(offset=offset)
+
+    @app.post("/api/release-review/manage/uploads/<upload_id>/finish")
+    def release_review_finish_upload(upload_id):
+        actor = require_manager()
+        from azure.core.exceptions import AzureError
+
+        # The deployment uses one worker. Claim the completed file before doing expensive work outside the lock.
+        with lock:
+            record, metadata, path = get_upload(upload_id, actor)
+            if path.stat().st_size != record["bytes"]:
+                return jsonify(error="Finish uploading the MP4 before publishing it."), 409
+            verifying = path.with_suffix(".mp4")
+            path.rename(verifying)
+        try:
+            seconds = validate_video(verifying)
+            if not seconds:
+                raise ValueError("The video has no playable duration.")
+            from azure.storage.blob import ContentSettings
+            blob = f"videos/{upload_id}.mp4"
+            with verifying.open("rb") as stream:
+                checksum = file_digest(stream, "sha256").hexdigest()
+                stream.seek(0)
+                container().get_blob_client(blob).upload_blob(
+                    stream, length=record["bytes"], content_settings=ContentSettings(content_type="video/mp4"),
+                    metadata={"sha256": checksum},
+                )
+            video = dict(id=upload_id, blob=blob, bytes=record["bytes"], duration=seconds, sha256=checksum)
+            with lock:
+                state = inventory()
+                feature, old = target(state, record["feature_id"])
+                if (old["id"] if old else None) != record["previous"]:
+                    return jsonify(error="The active video changed during this upload. Reload before replacing it."), 409
+                replace_video(state, feature, video)
+                audit(actor, "video_published", feature_id=record["feature_id"], asset_id=upload_id)
+            return jsonify(duration=seconds)
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 422
+        except AzureError as exc:
+            app.logger.warning("Release Review video upload failed (%s)", type(exc).__name__)
+            return jsonify(error="Azure could not save the video. Retry the upload."), 503
+        finally:
+            with lock:
+                verifying.unlink(missing_ok=True)
+                metadata.unlink(missing_ok=True)

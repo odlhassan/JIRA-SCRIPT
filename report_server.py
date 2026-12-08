@@ -78,6 +78,7 @@ from worklog_tally import build_worklog_tally, tally_pdf
 from team_worklog_live import LIVE_READ_SLOTS, read_team_worklog_live
 from employee_worklog import jira_identity, register_employee_worklog_routes
 from epr_auth import register_epr_auth
+from release_review import register_release_review
 from maintenance_service import start_background_job
 from my_day_service import build_my_day, fetch_live_week_worklogs, list_people
 from usage_analytics import USAGE_DB_FILE, register_usage_analytics
@@ -444,6 +445,7 @@ STATIC_REPORT_NAV_ITEMS: list[dict[str, object]] = [
     {"page_key": "team_worklog_hours", "title": "Team Worklog Hours", "href": "/team_worklog_hours_report.html", "icon": "calendar_month", "file": "team_worklog_hours_report.html", "default_nav_order": 56, "page_type": "report"},
     {"page_key": "rlt_leave_report", "title": "RLT Leave Report", "href": "/rlt_leave_report.html", "icon": "beach_access", "file": "rlt_leave_report.html", "default_nav_order": 60, "page_type": "report"},
     {"page_key": "leaves_planned_calendar", "title": "Leaves Planned Calendar", "href": "/leaves_planned_calendar.html", "icon": "calendar_month", "file": "leaves_planned_calendar.html", "default_nav_order": 70, "page_type": "report"},
+    {"page_key": "rnd_release_review", "title": "R&D Release Review", "href": "/release-review", "icon": "play_circle", "path": "/release-review", "default_nav_order": 81, "page_type": "report"},
     {"page_key": "rnd_data_story", "title": "RnD Data Story", "href": "/rnd_data_story.html", "icon": "auto_stories", "file": "rnd_data_story.html", "default_nav_order": 80, "page_type": "report"},
     {"page_key": "planned_rmis_report", "title": "Planned RMIs", "href": "/planned_rmis_report.html", "icon": "assignment_turned_in", "file": "planned_rmis_report.html", "default_nav_order": 90, "page_type": "report"},
     {"page_key": "phase_rmi_gantt_report", "title": "Phase RMI Gantt", "href": "/phase_rmi_gantt_report.html", "icon": "view_timeline", "file": "phase_rmi_gantt_report.html", "default_nav_order": 100, "page_type": "report"},
@@ -40856,7 +40858,7 @@ def create_report_server_app(base_dir: Path, folder_raw: str, *, maintenance: bo
 
     @app.after_request
     def add_cors_headers(response):
-        if not app.config.get("EPR_AUTH_ENABLED"):
+        if not app.config.get("EPR_AUTH_ENABLED") and not request.path.startswith("/api/release-review"):
             response.headers["Access-Control-Allow-Origin"] = "*"
             response.headers["Access-Control-Allow-Headers"] = "Content-Type"
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
@@ -47630,6 +47632,7 @@ def create_report_server_app(base_dir: Path, folder_raw: str, *, maintenance: bo
 
     register_employee_worklog_routes(app, capacity_paths["db_path"].parent / "worklog_requests")
     register_epr_auth(app, capacity_paths["db_path"].parent / "worklog_requests" / "oauth", set(_resolve_report_html_sources(base_dir)))
+    register_release_review(app, capacity_paths["db_path"].parent / "release_review_data")
     register_usage_analytics(app, capacity_paths["db_path"].parent / USAGE_DB_FILE, base_dir,
                              lambda: _list_performance_teams(capacity_paths["db_path"]))
 

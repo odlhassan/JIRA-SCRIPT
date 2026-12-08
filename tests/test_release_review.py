@@ -1,0 +1,172 @@
+from datetime import date
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import time
+import unittest
+from unittest.mock import Mock, patch
+
+from flask import Flask
+
+from epr_auth import OWNER_ACCOUNT_ID, register_epr_auth
+from release_review import register_release_review, validate_video
+
+API = "/api/release-review"
+ADMIN = API + "/manage"
+ORIGIN = {"Origin": "http://localhost"}
+
+
+class ReleaseReviewTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        env = patch.dict(os.environ, EPR_AUTH_ENABLED="1", EPR_RELEASE_REVIEW_DATA_DIR=str(self.root / "data"),
+                         EPR_RELEASE_REVIEW_BLOB_URL="https://test.blob.core.windows.net",
+                         EPR_RELEASE_REVIEW_CONTAINER="private")
+        env.start()
+        self.addCleanup(env.stop)
+        data = self.root / "data"
+        data.mkdir()
+        self.seed = [
+            {"legacy_key": "sample-1", "product": "OmniConnect", "title": "Sample feature",
+             "brief": "Example brief.", "recorded_date_ranges": [["2026-10-27"], ["2026-11-12"]]},
+            {"legacy_key": "sample-2", "product": "OmniChat", "title": "Undated feature",
+             "brief": "Another example brief.", "recorded_date_ranges": []},
+        ]
+        (data / "seed.json").write_text(json.dumps(self.seed), encoding="utf8")
+        app = Flask(__name__, static_folder=None)
+        app.testing = True
+        self.oauth = self.root / "oauth"
+        self.oauth.mkdir()
+        register_epr_auth(app, self.oauth, set())
+        register_release_review(app, self.root / "data")
+        self.client = app.test_client()
+
+    def login(self, account=OWNER_ACCOUNT_ID, role="admin"):
+        sid = "a" * 64
+        (self.oauth / (sid + ".json")).write_text(json.dumps({
+            "session_expires_at": time.time() + 86400,
+            "epr_signed_at": time.time(),
+            "epr_identity": {"account_id": account, "display_name": account},
+        }), encoding="utf8")
+        directory = self.root / "epr_access"
+        directory.mkdir(exist_ok=True)
+        (directory / "users.json").write_text(json.dumps({
+            account: {"display_name": account, "role": role, "active": True, "approved": True}
+        }), encoding="utf8")
+        self.client.set_cookie("epr_jira_session", sid)
+
+    def test_authorization_for_anonymous_member_admin_and_owner(self):
+        media = API + "/media/overview/0"
+        self.assertEqual(self.client.get("/release-review").status_code, 302)
+        self.assertEqual(self.client.get(media).status_code, 401)
+        for account, role in (("member", "member"), ("admin", "admin")):
+            self.login(account, role)
+            with self.client.get("/release-review") as response:
+                self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.client.get(media).status_code, 404)
+            self.assertEqual(self.client.get("/release-review/manage").status_code, 403)
+            self.assertEqual(self.client.post(ADMIN + "/uploads", json={}, headers=ORIGIN).status_code, 403)
+            self.assertEqual(self.client.post(ADMIN + "/uploads/a/finish", headers=ORIGIN).status_code, 403)
+            self.assertEqual(self.client.delete(ADMIN + "/video/overview", headers=ORIGIN).status_code, 403)
+            self.assertEqual(self.client.get(ADMIN + "/media/overview/123").status_code, 403)
+        self.login()
+        with self.client.get("/release-review/manage") as response:
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.post(ADMIN + "/features", json={}).status_code, 403)
+
+    def test_seed_is_idempotent_and_archive_is_private(self):
+        self.login()
+        before = self.client.get(API).json["features"]
+        self.assertEqual(len(before), 2)
+        self.assertEqual(len({f["id"] for f in before}), 2)
+        for feature in before:
+            for interval in feature["recorded_date_ranges"]:
+                self.assertIn(len(interval), (1, 2))
+                self.assertEqual([date.fromisoformat(value).isoformat() for value in interval], interval)
+        sample = [f for f in before if f["title"] == "Sample feature"]
+        self.assertEqual(len(sample), 1)
+        self.assertEqual(sample[0]["recorded_date_ranges"], [["2026-10-27"], ["2026-11-12"]])
+        self.assertNotIn("legacy_key", sample[0])
+        feature = self.client.get(ADMIN).json["features"][0]
+        feature.update(brief="Revised by EPR", visibility="archived")
+        endpoint = ADMIN + "/features/" + feature["id"]
+        self.assertEqual(self.client.put(endpoint, json=feature, headers=ORIGIN).status_code, 200)
+        self.assertEqual(self.client.put(endpoint, json=feature, headers=ORIGIN).status_code, 409)
+        self.assertEqual(len(self.client.get(API).json["features"]), 1)
+        restored = self.client.get(ADMIN).json["features"][0]
+        self.assertEqual(restored["brief"], "Revised by EPR")
+        self.assertEqual(restored["visibility"], "archived")
+
+    def test_create_feature_and_validate_date_range(self):
+        self.login()
+        data = {"title": "Release test", "brief": "A new feature brief", "sort": 1000,
+                "product": "OmniChat", "visibility": "draft", "recorded_date_ranges": [["2026-11-09", "2026-11-07"]]}
+        self.assertEqual(self.client.post(ADMIN + "/features", json=data, headers=ORIGIN).status_code, 400)
+        data["recorded_date_ranges"] = [["2026-11-07", "2026-11-09"]]
+        row = self.client.post(ADMIN + "/features", json=data, headers=ORIGIN).json
+        self.assertNotIn(row["id"], {feature["id"] for feature in self.client.get(API).json["features"]})
+        row["visibility"] = "published"
+        self.assertEqual(self.client.put(ADMIN + "/features/" + row["id"], json=row, headers=ORIGIN).status_code, 200)
+        self.assertIn(row["id"], {feature["id"] for feature in self.client.get(API).json["features"]})
+
+    def test_resumable_upload_range_atomic_replace_and_remove(self):
+        self.login()
+        feature = self.client.get(ADMIN).json["features"][0]
+        target = feature["id"]
+        remote = {}
+        client = Mock()
+
+        def blob_client(name):
+            result = Mock()
+            result.upload_blob.side_effect = lambda stream, **_: remote.update({name: stream.read()})
+            result.download_blob.side_effect = lambda offset, length: Mock(chunks=lambda: iter([remote[name][offset:offset+length]]))
+            return result
+
+        client.get_blob_client.side_effect = blob_client
+
+        def upload(payload):
+            response = self.client.post(ADMIN + "/uploads", json={"feature_id": target, "bytes": len(payload)}, headers=ORIGIN)
+            self.assertEqual(response.status_code, 201)
+            endpoint = ADMIN + "/uploads/" + response.json["id"]
+            self.assertEqual(self.client.put(endpoint + "?offset=0", data=payload[:2], headers=ORIGIN).json["offset"], 2)
+            retry = self.client.put(endpoint + "?offset=0", data=payload[:2], headers=ORIGIN)
+            self.assertEqual((retry.status_code, retry.json["offset"]), (409, 2))
+            self.assertEqual(self.client.get(endpoint).json["offset"], 2)
+            self.assertEqual(self.client.put(endpoint + "?offset=2", data=payload[2:], headers=ORIGIN).json["offset"], len(payload))
+            return endpoint + "/finish"
+
+        with patch("azure.storage.blob.ContainerClient", return_value=client), patch("azure.identity.ManagedIdentityCredential"):
+            with patch("release_review.validate_video", return_value=12.5):
+                self.assertEqual(self.client.post(upload(b"0123456789"), headers=ORIGIN).status_code, 200)
+            prior_url = self.client.get(API).json["features"][0]["video_url"]
+            response = self.client.get(prior_url, headers={"Range": "bytes=3-6"})
+            self.assertEqual((response.status_code, response.data, response.mimetype), (206, b"3456", "video/mp4"))
+            self.assertEqual(response.headers["Content-Range"], "bytes 3-6/10")
+            self.assertEqual(self.client.get(prior_url, headers={"Range": "bytes=90-100"}).status_code, 416)
+            with patch("release_review.validate_video", side_effect=ValueError("Unplayable MP4")):
+                self.assertEqual(self.client.post(upload(b"bad bytes"), headers=ORIGIN).status_code, 422)
+            self.assertEqual(self.client.get(prior_url).status_code, 200)
+            with patch("release_review.validate_video", return_value=21.5):
+                self.assertEqual(self.client.post(upload(b"9876543210"), headers=ORIGIN).status_code, 200)
+            new_url = self.client.get(API).json["features"][0]["video_url"]
+            self.assertEqual(self.client.get(prior_url).status_code, 404)
+            self.assertEqual(self.client.get(new_url).data, b"9876543210")
+            self.assertEqual(self.client.delete(ADMIN + "/video/" + target, headers=ORIGIN).status_code, 204)
+            self.assertNotIn("video_url", self.client.get(API).json["features"][0])
+            self.assertEqual(self.client.get(new_url).status_code, 404)
+        audit = (self.root / "epr_access" / "audit.jsonl").read_text(encoding="utf8")
+        self.assertEqual(audit.count("release_review_video_published"), 2)
+        self.assertIn("release_review_video_removed", audit)
+
+    def test_invalid_file_is_rejected_before_decoding(self):
+        fake = self.root / "fake.mp4"
+        fake.write_bytes(b"Not an MP4")
+        with self.assertRaisesRegex(ValueError, "Choose an MP4"):
+            validate_video(fake)
+
+
+if __name__ == "__main__":
+    unittest.main()

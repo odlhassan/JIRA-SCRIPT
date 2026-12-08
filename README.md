@@ -60,3 +60,7 @@ The Team Worklog Hours report shows daily employee worklogs and RLT leave using 
 Team Worklog Hours progressively refreshes Jira worklogs and RLT leave per employee; the report shows live, updating, or failed status while retaining saved values.
 
 Team Worklog Hours prioritizes all employees’ worklog hours before leave, uses a rolling pool of three live reads, and updates individual rows with progress counts.
+
+## R&D Release Review
+
+The [R&D Release Review](RD_RELEASE_REVIEW.md) opens from Reports at `/release-review`. The EPR superadmin manages the feature inventory and private MP4s at `/release-review/manage`.

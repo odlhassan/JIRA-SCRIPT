@@ -72,6 +72,10 @@ def is_page_navigation():
 def member_allowed(path, method, report_files):
     if path in ('/api/auth/me', '/api/auth/logout', '/my-availability'):
         return True
+    if path.startswith(('/release-review/manage', '/api/release-review/manage')):
+        return False
+    if path == '/release-review' or path.startswith('/release-review-assets/'):
+        return method in ('GET', 'HEAD')
     if path.startswith('/api/auth/') or path.startswith('/settings/'):
         return method in ('GET', 'HEAD') and path in MEMBER_SETTINGS
     if any(part in path for part in ADMIN_PARTS):

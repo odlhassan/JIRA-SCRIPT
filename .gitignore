@@ -75,3 +75,10 @@ __check_*.js
 
 # Jira worklog receipts and OAuth credentials stay server-side.
 /worklog_requests/
+
+# Release Review inventory and temporary private media.
+/release_review_data/
+
+/release_review/seed.json
+/release_review/poster.jpg
+/release_review/*.mp4

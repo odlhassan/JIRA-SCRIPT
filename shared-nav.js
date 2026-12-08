@@ -38,6 +38,7 @@
         { page_key: "team_worklog_hours", title: "Team Worklog Hours", href: resolveReportHref("team_worklog_hours_report.html"), icon: "calendar_month", file: "team_worklog_hours_report.html" },
         { page_key: "rlt_leave_report", title: "RLT Leave Report", href: resolveReportHref("rlt_leave_report.html"), icon: "beach_access", file: "rlt_leave_report.html" },
         { page_key: "leaves_planned_calendar", title: "Leaves Planned Calendar", href: resolveReportHref("leaves_planned_calendar.html"), icon: "calendar_month", file: "leaves_planned_calendar.html" },
+        { page_key: "rnd_release_review", title: "R&D Release Review", href: "/release-review", icon: "play_circle", path: "/release-review" },
         { page_key: "rnd_data_story", title: "RnD Data Story", href: resolveReportHref("rnd_data_story.html"), icon: "auto_stories", file: "rnd_data_story.html" },
         { page_key: "planned_rmis_report", title: "Planned RMIs", href: resolveReportHref("planned_rmis_report.html"), icon: "assignment_turned_in", file: "planned_rmis_report.html" },
         { page_key: "phase_rmi_gantt_report", title: "Phase RMI Gantt", href: resolveReportHref("phase_rmi_gantt_report.html"), icon: "view_timeline", file: "phase_rmi_gantt_report.html" },
