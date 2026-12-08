@@ -20,7 +20,7 @@ EPR viewers can browse what the five product teams built during the September to
 
 Use the product menu and search to narrow the inventory. Play the overview above the timeline or play an individual feature video inside its card. Opening one video pauses the other videos. On mobile the product menu scrolls sideways and video cards stack.
 
-As superadmin, open Manage features to find an existing feature or create a draft. The saved publication state controls viewer visibility. Select an MP4 and watch its preview before choosing Attach video. EPR validates the recording and sends it to private Blob storage. If validation fails, the currently attached video stays active. The manager can play the current attachment, including a draft's attachment. Removing it requires confirmation.
+As superadmin, open Manage features to find an existing feature or create a draft. The saved publication state controls viewer visibility. Select an MP4 and watch its preview before choosing Attach video. EPR validates the recording and stores it in the configured private SharePoint library or Azure Blob container. If validation fails, the currently attached video stays active. The manager can play the current attachment, including a draft's attachment. Removing it requires confirmation.
 
 ## Front-end UI Fields
 
@@ -31,9 +31,11 @@ As superadmin, open Manage features to find an existing feature or create a draf
 
 ## Script Files
 
-- `release_review.py` handles viewer, admin, validation, uploads and byte ranges.
+- `release_review.py` handles viewer, admin, validation, uploads and byte ranges. `release_review_sharepoint.py` reads and uploads SharePoint media through Microsoft Graph.
 - `release_review/` contains the viewer and superadmin HTML, CSS and JavaScript. The supplied seed and overview poster ship separately as private runtime files.
 - `tools/prepare_release_review.py` prepares the normalized catalog, poster and overview from the ZIP in a private directory outside the checkout.
+- `tools/organize_release_review_videos.py` copies the checksum-identified recordings into product subfolders of `managed_folder` and writes a private media manifest.
+- `tests/test_release_review_sharepoint.py` covers Graph range requests, uploads, and handling unusable ranges.
 - `tests/test_release_review_browser.cjs` verifies desktop and emulated mobile playback against a running localhost preview.
 - `tests/test_release_review.py` covers authorization, seeding, revision conflicts, uploads, range reads, replacement and removal.
 
@@ -43,15 +45,15 @@ As superadmin, open Manage features to find an existing feature or create a draf
 
 ## Table Schema
 
-This module uses EPR's atomic private JSON pattern. The persistent `inventory.json` holds feature IDs, legacy keys for seeded rows, product, title, brief, date ranges, sort order, visibility, revision, and optional active video metadata. The overview has its own video reference. Each video record contains an opaque ID, Blob key, validated duration, byte count, and SHA-256 checksum. Audit actions use the existing EPR audit file. There is no SQLite migration.
+This module uses EPR's atomic private JSON pattern. The persistent `inventory.json` holds feature IDs, legacy keys for seeded rows, product, title, brief, date ranges, sort order, visibility, revision, and optional active video metadata. The overview has its own video reference. Each video record contains an opaque ID, provider and storage reference, optional validated duration, byte count, and SHA-256 checksum. Audit actions use the existing EPR audit file. There is no SQLite migration.
 
 ## Data Flow
 
 1. The first authorized inventory request reconciles the private runtime seed into the persistent inventory.
-2. The viewer receives display fields and authenticated media URLs. EPR checks publication and selected asset identity on every read. The streaming endpoint forwards the requested byte range to Blob and serves MP4 inline.
-3. The superadmin uploads the selected MP4 in retryable chunks to private temporary storage. The server checks the container and codecs and decodes the full file. EPR uploads the validated bytes under a fresh Blob name with the checksum metadata.
-4. EPR compares the active asset with the version seen when the replacement started. If it still matches, it atomically updates the pointer and records the action in the EPR audit log. The old Blob remains available to storage operators for the agreed rollback retention period.
+2. The viewer receives display fields and authenticated media URLs. EPR checks publication and selected asset identity on every read. The streaming endpoint forwards the requested byte range to the configured backend and serves MP4 inline. SharePoint range requests use a short-lived download URL resolved server-side.
+3. The superadmin uploads the selected MP4 in retryable chunks to private temporary storage. The server checks the container and codecs and decodes the full file. EPR uploads the validated bytes under a fresh storage name. SharePoint uploads go into the selected product folder and store the resulting Graph item ID.
+4. EPR compares the active asset with the version seen when the replacement started. If it still matches, it atomically updates the pointer and records the action in the EPR audit log. The previous file remains available to storage operators for the agreed rollback retention period.
 
 ## Local preview
 
-Prepare the three private inputs with `python tools/prepare_release_review.py <handoff-zip> <private-directory>`. The command removes internal source map metadata from the seed, preserves all 79 briefs and copies the real overview and its poster. In a local environment with EPR auth disabled, set `EPR_RELEASE_REVIEW_LOCAL_PREVIEW` to that directory. Start `python run_server.py --no-sync --keep-cache --port 3127` and open `http://127.0.0.1:3127/release-review`. The loopback preview uses the real overview film and the feature inventory. Azure never uses this preview setting.
+Prepare the three private inputs with `python tools/prepare_release_review.py <handoff-zip> <private-directory>`. The command removes internal source map metadata from the seed, preserves all 79 briefs and copies the real overview and its poster. In a local environment with EPR auth disabled, set `EPR_RELEASE_REVIEW_LOCAL_PREVIEW` to that directory. Start `python run_server.py --no-sync --keep-cache --port 3127` and open `http://127.0.0.1:3127/release-review`. Set `EPR_RELEASE_REVIEW_LOCAL_MANAGED` to the copied `managed_folder` path to play local feature videos inline as well. The loopback server matches private manifest entries to seed features. Azure never uses these local preview settings.

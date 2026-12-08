@@ -30,7 +30,7 @@
     if (response.status === 204) return null;
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(result.error || (response.status === 503 ? 'Azure video storage is unavailable.' : 'EPR could not complete the request. Reload and try again.'));
+      const error = new Error(result.error || (response.status === 503 ? 'Video storage is unavailable.' : 'EPR could not complete the request. Reload and try again.'));
       error.status = response.status;
       error.offset = result.offset;
       throw error;
@@ -112,7 +112,7 @@
     input.disabled = !inventory.storage_ready;
     byId('video-help').textContent = inventory.storage_ready
       ? 'Preview the full recording before attaching it. A replacement takes effect after validation. Maximum size ' + Math.floor(inventory.max_bytes / (1024 * 1024)) + ' MiB.'
-      : 'Azure storage is awaiting configuration.';
+      : 'Video storage is awaiting configuration.';
     drawList();
   }
 
@@ -195,7 +195,7 @@
         progress.value = (offset / file.size) * 100;
       }
       cancel.disabled = true;
-      videoStatus('Validating the recording and saving it to Azure...');
+      videoStatus('Validating the recording and saving it to the media library...');
       await api(path + '/finish', {method: 'POST', signal});
       await refresh(featureId);
       videoStatus('Video attached.');

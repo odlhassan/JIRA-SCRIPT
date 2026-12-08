@@ -57,3 +57,5 @@ Team Worklog Hours live updates also require `team_worklog_live.py`, `worklog_ta
 
 - `release_review.py` and `release_review/` provide the viewer and manager. Provision the private seed and poster in EPR runtime storage. The Azure workflow checks the assets during packaging.
 - Release Review inventory and temporary uploads belong in the private runtime data directory. The original MP4s and Windows source mapping stay outside the Git checkout. See [R&D Release Review](RD_RELEASE_REVIEW.md).
+
+- `release_review_sharepoint.py` provides Microsoft Graph media reads and uploads. The generated `managed-media.json` and any server-side `approved-managed-media.json` remain private runtime inputs.

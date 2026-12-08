@@ -120,6 +120,7 @@ jobs:
               "wsgi.py",
               "report_server.py",
               "release_review.py",
+              "release_review_sharepoint.py",
               "release_review/index.html",
               "release_review/manage.html",
               "release_review/review.css",

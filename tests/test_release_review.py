@@ -11,6 +11,7 @@ from flask import Flask
 
 from epr_auth import OWNER_ACCOUNT_ID, register_epr_auth
 from release_review import register_release_review, validate_video
+from release_review_sharepoint import FRAGMENT_BYTES, SharePointMedia, SharePointMediaError
 
 API = "/api/release-review"
 ADMIN = API + "/manage"
@@ -160,6 +161,31 @@ class ReleaseReviewTests(unittest.TestCase):
         audit = (self.root / "epr_access" / "audit.jsonl").read_text(encoding="utf8")
         self.assertEqual(audit.count("release_review_video_published"), 2)
         self.assertIn("release_review_video_removed", audit)
+
+    def test_approved_sharepoint_manifest_imports_once_and_keeps_links_private(self):
+        self.login()
+        (self.root / "data" / "approved-managed-media.json").write_text(json.dumps({
+            "sample-1": {"path": "OmniConnect/sample.mp4", "bytes": 10, "sha256": "fixture"},
+        }), encoding="utf8")
+        with patch.dict(os.environ, EPR_RELEASE_REVIEW_SHAREPOINT_DRIVE_ID="drive-id",
+                        EPR_RELEASE_REVIEW_SHAREPOINT_FOLDER="Announcements/managed_folder"):
+            app = Flask(__name__, static_folder=None)
+            app.testing = True
+            register_epr_auth(app, self.oauth, set())
+            register_release_review(app, self.root / "data")
+        client = app.test_client()
+        client.set_cookie("epr_jira_session", "a" * 64)
+        row = client.get(API).json["features"][0]
+        self.assertNotIn("sample.mp4", json.dumps(row))
+        upstream = Mock()
+        upstream.iter_content.return_value = iter([b"3456"])
+        with patch.object(SharePointMedia, "download", return_value=upstream) as download:
+            with client.get(row["video_url"], headers={"Range": "bytes=3-6"}) as response:
+                self.assertEqual((response.status_code, response.data), (206, b"3456"))
+            self.assertEqual(download.call_args.args[1:], (3, 7))
+            upstream.close.assert_called_once()
+        self.assertEqual(client.delete(ADMIN + "/video/" + row["id"], headers=ORIGIN).status_code, 204)
+        self.assertNotIn("video_url", client.get(API).json["features"][0])
 
     def test_invalid_file_is_rejected_before_decoding(self):
         fake = self.root / "fake.mp4"

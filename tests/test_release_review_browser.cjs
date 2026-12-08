@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 const feature = process.env.EPR_RELEASE_REVIEW_FILTER_FEATURE;
+const demoCount = Number(process.env.EPR_RELEASE_REVIEW_EXPECTED_DEMOS || 0);
+const seekTitles = (process.env.EPR_RELEASE_REVIEW_SEEK_TITLES || '').split('|').filter(Boolean);
 const url = process.env.EPR_RELEASE_REVIEW_URL || 'http://127.0.0.1:3127/release-review';
 
 async function openReview(page) {
@@ -43,6 +45,43 @@ async function playAndSeek(page, time) {
     desktop.on('pageerror', error => errors.push(error.message));
     await playAndSeekAfterLoad(desktop, 70);
     assert.equal(await desktop.locator('#results article').count(), 79);
+    const demos = desktop.locator('article.demo-card');
+    assert.equal(await demos.count(), demoCount);
+    assert.ok(await demos.evaluateAll(cards => cards.every(card => card.firstElementChild.tagName === 'VIDEO')));
+    const sources = await demos.locator('video').evaluateAll(videos => videos.map(video => video.src));
+    for (let offset = 0; offset < sources.length; offset += 6) {
+      const playable = await desktop.evaluate(batch => Promise.all(batch.map(src => new Promise(resolve => {
+        const video = document.createElement('video');
+        const complete = ok => {
+          clearTimeout(timer);
+          video.removeAttribute('src');
+          video.load();
+          resolve(ok);
+        };
+        const timer = setTimeout(() => complete(false), 10000);
+        video.addEventListener('loadedmetadata', () => complete(video.duration > 0), { once: true });
+        video.addEventListener('error', () => complete(false), { once: true });
+        video.preload = 'metadata';
+        video.src = src;
+      }))), sources.slice(offset, offset + 6));
+      assert.ok(playable.every(Boolean), 'Each listed demo should open as an MP4 in the browser');
+    }
+    for (const title of seekTitles) {
+      const player = demos.filter({ has: desktop.getByRole('heading', { name: title, exact: true }) }).locator('video');
+      const position = await player.evaluate(video => new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Feature video seek timed out')), 12000);
+        video.muted = true;
+        video.play().then(() => {
+          video.addEventListener('seeked', () => {
+            clearTimeout(timeout);
+            video.pause();
+            resolve(video.currentTime);
+          }, { once: true });
+          video.currentTime = Math.min(75, video.duration / 2);
+        }, reject);
+      }));
+      assert.ok(position > 0);
+    }
     if (feature) {
       await desktop.locator('#search').fill(feature);
       for (const month of ['Oct 2026', 'Nov 2026']) {
@@ -58,7 +97,7 @@ async function playAndSeek(page, time) {
     await playAndSeekAfterLoad(mobile, 30);
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(await mobile.getByRole('heading', { name: 'More features' }).isVisible());
-    console.log('Desktop and mobile review passed with overview playback, seeking, 79 cards, and timeline filters.');
+    console.log(`Desktop and mobile review passed with overview playback, 79 cards, ${demoCount} feature videos, and timeline filters.`);
   } finally {
     await browser.close();
   }

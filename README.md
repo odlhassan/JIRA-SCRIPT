@@ -63,4 +63,4 @@ Team Worklog Hours prioritizes all employees’ worklog hours before leave, uses
 
 ## R&D Release Review
 
-The [R&D Release Review](RD_RELEASE_REVIEW.md) opens from Reports at `/release-review`. The EPR superadmin manages the feature inventory and private MP4s at `/release-review/manage`.
+The [R&D Release Review](RD_RELEASE_REVIEW.md) opens from Reports at `/release-review`. The EPR superadmin manages the feature inventory and private MP4s at `/release-review/manage`. The media backend can use a private SharePoint library or Azure Blob container.

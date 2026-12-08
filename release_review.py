@@ -15,6 +15,7 @@ from flask import Response, abort, g, jsonify, request, send_file
 from werkzeug.http import parse_range_header
 
 from jira_oauth import save_private
+from release_review_sharepoint import SharePointMedia, SharePointMediaError
 
 ASSETS = Path(__file__).with_name("release_review")
 PRODUCTS = ("OmniConnect", "Fintech Fuel", "Digital Log", "OmniChat", "OmniDocs")
@@ -85,12 +86,41 @@ def register_release_review(app, default_directory):
     max_bytes = int(os.getenv("EPR_RELEASE_REVIEW_MAX_BYTES", 512 * 1024 * 1024))
     account_url = os.getenv("EPR_RELEASE_REVIEW_BLOB_URL", "").rstrip("/")
     container_name = os.getenv("EPR_RELEASE_REVIEW_CONTAINER", "")
+    drive_id = os.getenv("EPR_RELEASE_REVIEW_SHAREPOINT_DRIVE_ID", "")
+    drive_folder = os.getenv("EPR_RELEASE_REVIEW_SHAREPOINT_FOLDER", "")
+    sharepoint_enabled = bool(drive_id and drive_folder)
+    storage_ready = sharepoint_enabled or bool(account_url and container_name)
+    managed_path = os.getenv("EPR_RELEASE_REVIEW_LOCAL_MANAGED")
     preview_dir = os.getenv("EPR_RELEASE_REVIEW_LOCAL_PREVIEW")
     local_preview = bool(preview_dir and not os.getenv("WEBSITE_SITE_NAME") and not app.config["EPR_AUTH_ENABLED"])
     bootstrap_directory = Path(preview_dir) if local_preview else directory
     seed_path = bootstrap_directory / "seed.json"
     poster_path = bootstrap_directory / "poster.jpg"
     azure = None
+    sharepoint = None
+    managed_root = Path(managed_path).resolve() if managed_path and local_preview else None
+    local_manifest = Path(preview_dir) / "managed-media.json" if managed_root else None
+    approved_manifest = directory / "approved-managed-media.json"
+
+    def sharepoint_media():
+        nonlocal sharepoint
+        with lock:
+            if sharepoint is None:
+                from azure.identity import ManagedIdentityCredential
+
+                sharepoint = SharePointMedia(drive_id, drive_folder, ManagedIdentityCredential())
+        return sharepoint
+
+    def managed_local_file(key):
+        if not local_manifest or not local_manifest.is_file() or not key:
+            return None
+        asset = json.loads(local_manifest.read_text(encoding="utf8")).get(key)
+        if not asset:
+            return None
+        candidate = (managed_root / asset["path"]).resolve()
+        if candidate.is_relative_to(managed_root) and candidate.suffix.lower() == ".mp4" and candidate.is_file():
+            return candidate
+        return None
 
     def container():
         nonlocal azure
@@ -122,6 +152,21 @@ def register_release_review(app, default_directory):
                 state["features"][feature_id] = dict(feature_fields(dict(fields, sort=order * 10, visibility="published")),
                                                      legacy_key=fields["legacy_key"], id=feature_id, video=None, revision=1)
                 added = True
+        if sharepoint_enabled and approved_manifest.is_file():
+            approved = json.loads(approved_manifest.read_text(encoding="utf8"))
+            imports = state.setdefault("managed_imports", [])
+            targets = {"overview": state}
+            targets.update({f["legacy_key"]: f for f in state["features"].values() if f.get("legacy_key")})
+            for key, asset in approved.items():
+                if key in imports or key not in targets:
+                    continue
+                record = targets[key]
+                field = "overview" if key == "overview" else "video"
+                if not record[field]:
+                    record[field] = dict(id=uuid4().hex, provider="sharepoint", path=asset["path"],
+                                         bytes=asset["bytes"], sha256=asset["sha256"])
+                imports.append(key)
+                added = True
         if added:
             save(state)
         return state
@@ -146,6 +191,8 @@ def register_release_review(app, default_directory):
         if video:
             prefix = "/api/release-review/manage/media" if management else "/api/release-review/media"
             result["video_url"] = f"{prefix}/{feature['id']}/{video['id']}"
+        if not video and not management and managed_local_file(feature.get("legacy_key")):
+            result["video_url"] = f"/api/release-review/media/local/{feature['id']}"
         if management:
             result.update({key: feature[key] for key in ("visibility", "sort", "revision")})
         return result
@@ -189,19 +236,27 @@ def register_release_review(app, default_directory):
             state = inventory()
             overview = state["overview"]
             overview_url = f"/api/release-review/media/overview/{overview['id']}" if overview else None
-            if not overview_url and local_preview and (Path(preview_dir) / "achievements.mp4").is_file():
+            if not overview_url and local_preview and (managed_local_file("overview") or (Path(preview_dir) / "achievements.mp4").is_file()):
                 overview_url = "/api/release-review/media/local-overview"
             return jsonify(products=PRODUCTS, overview_url=overview_url,
                            can_manage=bool(getattr(g, "epr_user", {}).get("is_superadmin")),
                            features=[viewer_feature(f) for f in sorted_features(state) if f["visibility"] == "published"])
 
     @app.get("/api/release-review/media/local-overview")
-    def release_review_local_overview():
+    @app.get("/api/release-review/media/local/<feature_id>")
+    def release_review_local_overview(feature_id=None):
         require_viewer()
         if not local_preview or request.headers.get("Sec-Fetch-Site") in {"same-site", "cross-site"}:
             abort(404)
-        source = Path(preview_dir) / "achievements.mp4"
-        if not source.is_file():
+        if feature_id:
+            with lock:
+                feature, video = target(inventory(), feature_id)
+            if not feature or video or feature["visibility"] != "published":
+                abort(404)
+            source = managed_local_file(feature.get("legacy_key"))
+        else:
+            source = managed_local_file("overview") or Path(preview_dir) / "achievements.mp4"
+        if not source or not source.is_file():
             abort(404)
         response = send_file(source, mimetype="video/mp4", conditional=True)
         response.headers["Cache-Control"] = "private, no-store"
@@ -233,8 +288,15 @@ def register_release_review(app, default_directory):
             from azure.core.exceptions import AzureError
 
             try:
+                if video.get("provider") == "sharepoint":
+                    if not sharepoint_enabled:
+                        abort(503, "SharePoint video storage is awaiting configuration.")
+                    upstream = sharepoint_media().download(video, start, end)
+                    response = Response(upstream.iter_content(256 * 1024), 206 if bounds else 200, headers, mimetype="video/mp4")
+                    response.call_on_close(upstream.close)
+                    return response
                 chunks = container().get_blob_client(video["blob"]).download_blob(offset=start, length=end-start).chunks()
-            except AzureError as exc:
+            except (AzureError, SharePointMediaError) as exc:
                 app.logger.warning("Release Review video stream unavailable (%s)", type(exc).__name__)
                 abort(503, "Video storage is unavailable.")
         return Response(chunks, 206 if bounds else 200, headers, mimetype="video/mp4")
@@ -247,7 +309,7 @@ def register_release_review(app, default_directory):
             overview = state["overview"]
             return jsonify(products=PRODUCTS, features=[viewer_feature(f, True) for f in sorted_features(state)],
                            overview_url=f"/api/release-review/manage/media/overview/{overview['id']}" if overview else None,
-                           chunk_bytes=CHUNK_BYTES, max_bytes=max_bytes, storage_ready=bool(account_url and container_name))
+                           chunk_bytes=CHUNK_BYTES, max_bytes=max_bytes, storage_ready=storage_ready)
 
     @app.post("/api/release-review/manage/features")
     @app.put("/api/release-review/manage/features/<feature_id>")
@@ -314,10 +376,11 @@ def register_release_review(app, default_directory):
         size = body.get("bytes")
         if type(size) is not int or not 0 < size <= max_bytes:
             return jsonify(error=f"Choose an MP4 up to {max_bytes // (1024 * 1024)} MiB."), 400
-        container()
+        if not storage_ready:
+            abort(503, "Release Review video storage is awaiting configuration.")
         with lock:
             feature_id = body["feature_id"]
-            _, previous = target(inventory(), feature_id)
+            feature, previous = target(inventory(), feature_id)
             staging.mkdir(parents=True, exist_ok=True)
             for meta in staging.glob("*.json"):
                 if time.time() - meta.stat().st_mtime > UPLOAD_TTL:
@@ -326,7 +389,8 @@ def register_release_review(app, default_directory):
             upload_id = uuid4().hex
             metadata, path = upload_paths(upload_id)
             save_private(metadata, dict(actor=actor, feature_id=feature_id, bytes=size, started=time.time(),
-                                        previous=previous["id"] if previous else None))
+                                        previous=previous["id"] if previous else None,
+                                        product=feature["product"] if feature else "Overview"))
             path.touch(exist_ok=False)
         return jsonify(id=upload_id), 201
 
@@ -374,16 +438,22 @@ def register_release_review(app, default_directory):
             seconds = validate_video(verifying)
             if not seconds:
                 raise ValueError("The video has no playable duration.")
-            from azure.storage.blob import ContentSettings
-            blob = f"videos/{upload_id}.mp4"
             with verifying.open("rb") as stream:
                 checksum = file_digest(stream, "sha256").hexdigest()
                 stream.seek(0)
-                container().get_blob_client(blob).upload_blob(
-                    stream, length=record["bytes"], content_settings=ContentSettings(content_type="video/mp4"),
-                    metadata={"sha256": checksum},
-                )
-            video = dict(id=upload_id, blob=blob, bytes=record["bytes"], duration=seconds, sha256=checksum)
+                video = dict(id=upload_id, bytes=record["bytes"], duration=seconds, sha256=checksum)
+                if sharepoint_enabled:
+                    item_id = sharepoint_media().upload(f"{record['product']}/{upload_id}.mp4", stream, record["bytes"])
+                    video.update(provider="sharepoint", item_id=item_id)
+                else:
+                    from azure.storage.blob import ContentSettings
+
+                    blob = f"videos/{upload_id}.mp4"
+                    container().get_blob_client(blob).upload_blob(
+                        stream, length=record["bytes"], content_settings=ContentSettings(content_type="video/mp4"),
+                        metadata={"sha256": checksum},
+                    )
+                    video["blob"] = blob
             with lock:
                 state = inventory()
                 feature, old = target(state, record["feature_id"])
@@ -394,9 +464,9 @@ def register_release_review(app, default_directory):
             return jsonify(duration=seconds)
         except ValueError as exc:
             return jsonify(error=str(exc)), 422
-        except AzureError as exc:
+        except (AzureError, SharePointMediaError) as exc:
             app.logger.warning("Release Review video upload failed (%s)", type(exc).__name__)
-            return jsonify(error="Azure could not save the video. Retry the upload."), 503
+            return jsonify(error="The media library could not save the video. Retry the upload."), 503
         finally:
             with lock:
                 verifying.unlink(missing_ok=True)
