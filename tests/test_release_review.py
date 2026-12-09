@@ -77,6 +77,8 @@ class ReleaseReviewTests(unittest.TestCase):
         self.login()
         with self.client.get("/release-review/manage") as response:
             self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.cache_control.private)
+            self.assertTrue(response.cache_control.no_store)
         self.assertEqual(self.client.post(ADMIN + "/features", json={}).status_code, 403)
 
     def test_seed_is_idempotent_and_archive_is_private(self):

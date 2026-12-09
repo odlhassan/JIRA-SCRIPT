@@ -1,0 +1,167 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { copyFile, mkdir, mkdtemp, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const path = require('node:path');
+const { createInterface } = require('node:readline');
+const { chromium, devices } = require('playwright');
+const { expect } = require('@playwright/test');
+
+async function testManager(browser, {url, sid, video}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await context.addCookies([{ name: 'epr_jira_session', value: sid, url }]);
+  await page.goto(url + '/release-review/manage');
+  const editor = page.locator('#editor');
+  const title = editor.getByRole('heading', { level: 2 });
+  const row = name => page.locator('#feature-list').getByRole('button', { name });
+  const search = page.getByRole('searchbox', { name: 'Search features' });
+
+  await expect(title).toHaveText('Edge Device Status');
+  await expect(row(/Edge Device Status/)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#result-count')).toHaveText('4 of 4 features');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.RELEASE_MANAGER_SCREENSHOTS) {
+    await page.screenshot({ path: path.join(process.env.RELEASE_MANAGER_SCREENSHOTS, 'release-manager-desktop.png'), fullPage: true });
+  }
+
+  await search.fill('connection edge');
+  await expect(page.locator('#result-count')).toHaveText('1 of 4 features');
+  await page.locator('#product-filter').selectOption('OmniChat');
+  await expect(page.locator('#catalog-empty')).toHaveText('No features match these filters.');
+  await expect(title).toHaveText('Edge Device Status');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.locator('#result-count')).toHaveText('4 of 4 features');
+
+  await editor.getByLabel('Brief', { exact: true }).fill('An unsigned draft edit');
+  page.once('dialog', dialog => dialog.dismiss());
+  await row(/Conversation History/).click();
+  await expect(title).toHaveText('Edge Device Status');
+  await expect(editor.getByText('Unsaved changes')).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await row(/Conversation History/).click();
+  await expect(title).toHaveText('Conversation History');
+  await expect(title).toBeFocused();
+
+  await page.getByRole('button', { name: 'Add feature' }).click();
+  await expect(editor.getByRole('combobox', { name: /Publication/ })).toHaveValue('draft');
+  await expect(editor.getByRole('button', { name: 'Video', exact: true })).toBeHidden();
+  await editor.getByLabel('Title', { exact: true }).fill('Mobile release draft');
+  await editor.getByLabel('Brief', { exact: true }).fill('Check if the demo can be published.');
+  await editor.getByLabel('Reported dates').fill('2026-10-09 to 2026-10-07');
+  const save = editor.getByRole('button', { name: 'Save feature' });
+  await save.click();
+  await expect(editor.locator('#edit-status')).toHaveAttribute('data-error', '');
+  await expect(editor.getByLabel('Title', { exact: true })).toHaveValue('Mobile release draft');
+  await editor.getByLabel('Reported dates').fill('2026-10-07 to 2026-10-09');
+  await save.click();
+  await expect(title).toHaveText('Mobile release draft');
+  await expect(editor.getByText('Feature saved.')).toBeVisible();
+  await expect(page.locator('#total-count')).toHaveText('5');
+  await page.locator('#visibility-filter').selectOption('draft');
+  await expect(row(/Mobile release draft/)).toBeVisible();
+  await editor.getByRole('combobox', { name: /Publication/ }).selectOption('published');
+  await save.click();
+  await expect(page.locator('#published-count')).toHaveText('5');
+  await expect(page.locator('#catalog-empty')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+
+  await editor.getByRole('button', { name: 'Video', exact: true }).click();
+  await expect(editor.getByText('No recording attached')).toBeVisible();
+  await editor.getByLabel('Choose an MP4').setInputFiles(video);
+  const attach = editor.getByRole('button', { name: 'Attach video' });
+  await expect(attach).toBeEnabled();
+  await editor.getByRole('button', { name: 'Clear selected file' }).click();
+  await expect(attach).toBeDisabled();
+  await editor.getByLabel('Choose an MP4').setInputFiles(video);
+  await expect(attach).toBeEnabled();
+  await attach.click();
+  await expect(editor.getByText('Video attached.', { exact: true })).toBeVisible();
+  await expect(editor.locator('#active-video')).toBeVisible();
+  assert.ok(await editor.locator('#active-video').evaluate(async video => {
+    video.muted = true;
+    await video.play();
+    video.pause();
+    return video.duration > 0;
+  }));
+  await page.locator('#video-filter').selectOption('with');
+  await expect(page.locator('#result-count')).toHaveText('1 of 5 features');
+  await expect(page.locator('#attached-count')).toHaveText('1');
+  page.once('dialog', dialog => dialog.accept());
+  await editor.getByRole('button', { name: 'Remove video' }).click();
+  await expect(editor.getByText('Video removed.')).toBeVisible();
+  await expect(page.locator('#attached-count')).toHaveText('0');
+  await expect(page.locator('#catalog-empty')).toBeVisible();
+  await page.getByRole('button', { name: 'Achievements film' }).click();
+  await expect(title).toHaveText('Achievements film');
+  await expect(editor.getByRole('heading', { name: 'Overview recording' })).toBeVisible();
+  await page.getByText('Upload managed recordings', { exact: true }).click();
+  const folder = path.join(path.dirname(video), 'managed_folder');
+  await mkdir(path.join(folder, 'OmniConnect'), { recursive: true });
+  await copyFile(video, path.join(folder, 'OmniConnect', 'f2 - Change Data Capture.mp4'));
+  await page.getByLabel('Managed folder', { exact: true }).setInputFiles(folder);
+  await page.getByRole('button', { name: 'Upload recordings', exact: true }).click();
+  await expect(page.locator('#batch-status')).toHaveText('1 of 1 recordings attached.');
+  await expect(title).toHaveText('Achievements film');
+  await expect(row(/Change Data Capture.*Video attached/)).toBeVisible();
+  assert.deepEqual(errors, []);
+
+  const mobile = await browser.newContext(devices['iPhone 13']);
+  await mobile.addCookies([{ name: 'epr_jira_session', value: sid, url }]);
+  const mobilePage = await mobile.newPage();
+  await mobilePage.goto(url + '/release-review/manage');
+  const mobileEditor = mobilePage.locator('#editor');
+  const mobileCatalog = mobilePage.locator('#catalog');
+  await expect(mobileCatalog).toBeVisible();
+  await expect(mobileEditor).toBeHidden();
+  await mobilePage.getByRole('searchbox').fill('Mobile release');
+  const selected = mobileCatalog.getByRole('button', { name: /Mobile release draft/ });
+  await selected.click();
+  await expect(mobileEditor.getByRole('heading', { name: 'Mobile release draft' })).toBeFocused();
+  await expect(mobileCatalog).toBeHidden();
+  assert.ok(await mobilePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.RELEASE_MANAGER_SCREENSHOTS) {
+    await mobilePage.screenshot({ path: path.join(process.env.RELEASE_MANAGER_SCREENSHOTS, 'release-manager-mobile.png'), fullPage: true });
+  }
+  await mobileEditor.getByRole('button', { name: 'Feature catalog' }).click();
+  await expect(selected).toBeFocused();
+  await expect(mobilePage.getByRole('searchbox')).toHaveValue('Mobile release');
+  await expect(mobileEditor).toBeHidden();
+  await mobile.close();
+  await context.close();
+}
+
+async function main() {
+  const root = await mkdtemp(path.join(tmpdir(), 'epr-release-manager-'));
+  const server = spawn(process.env.EPR_TEST_PYTHON || 'python', [
+    '-u', path.join(__dirname, 'release_review_manager_fixture.py'), root,
+  ], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const closed = new Promise(resolve => server.on('close', resolve));
+  const lines = createInterface({ input: server.stdout });
+  let browser;
+  try {
+    const [line] = await Promise.race([
+      once(lines, 'line'),
+      closed.then(code => { throw new Error('Release Review fixture exited with code ' + code); }),
+    ]);
+    browser = await chromium.launch({ channel: 'msedge' });
+    await testManager(browser, JSON.parse(line));
+    console.log('Desktop and mobile Release Review manager workflows passed.');
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      server.kill();
+      await closed;
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

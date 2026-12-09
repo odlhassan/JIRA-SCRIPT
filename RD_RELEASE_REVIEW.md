@@ -20,14 +20,14 @@ EPR viewers can browse what the five product teams built during the September to
 
 Use the product menu and search to narrow the inventory. Play the overview above the timeline or play an individual feature video inside its card. Opening one video pauses the other videos. On mobile the product menu scrolls sideways and video cards stack.
 
-As superadmin, open Manage features to find an existing feature or create a draft. The saved publication state controls viewer visibility. Select an MP4 and watch its preview before choosing Attach video. EPR validates the recording and stores it in the configured private SharePoint library, Azure Blob container, or EPR App Service persistent media directory. If validation fails, the currently attached video stays active. The manager can play the current attachment, including a draft's attachment. Removing it requires confirmation.
+As superadmin, open Manage features. On desktop the first saved feature opens alongside the catalog. On narrow screens the catalog opens first. Choose a row to open its editor and use Feature catalog to return with the same search and filters. Search matches words across the title, brief, product, and seeded feature key. Product, publication, and recording filters narrow those matches together. Clear filters restores the full catalog. The top counts cover the complete inventory. The count above the rows reports the number of matches. Use Details to edit and save a feature. Add feature starts with Draft publication and uses the selected product filter when one is set. The saved publication state controls viewer visibility. Opening another item prompts before discarding edits or a selected MP4. Open Video after saving to select and preview an MP4, then choose Attach video. EPR validates the recording and stores it in the configured private SharePoint library, Azure Blob container, or EPR App Service persistent media directory. If validation fails, the currently attached video stays active. The manager can play the current attachment, including a draft's attachment. Removing it requires confirmation.
 
 ## Front-end UI Fields
 
 - **Viewer** · Product menu, achievements film, search across product, feature title and brief, month buttons, inclusive From and To dates, Include undated features, All dates, Clear filters, and counts and result groups.
-- **Inventory manager** · Product, Publication, and Video filters. Add feature creates a draft by default. Achievements film manages the overview separately.
-- **Feature editor** · Product from the five release products, title up to 240 characters, brief up to 1,800 characters, up to 12 date entries using `YYYY-MM-DD` or `YYYY-MM-DD to YYYY-MM-DD`, sort order 0–99999, and Draft, Published, or Archived visibility. Lower sort orders appear first within a product. Save feature reports a conflict if another change has updated the record.
-- **Video editor** · Current video, MP4 file picker, local preview, Attach video, upload progress, Cancel upload, and Remove video. Failed uploads can be retried from the picker. The manager can also initialize a private catalog and select `managed_folder` for a batch upload. The batch skips attachments that already exist and can stop after the current recording. Each transfer uses 4 MiB chunks and the configurable default maximum is 512 MiB. Cancel applies to the upload phase.
+- **Inventory manager** · Total features, Published, and With video counts. Search features, Product, Publication, Video, Clear filters, match count, and selectable rows with the product, publication status, and recording status. Add feature opens a new draft. Achievements film opens the overview editor. Upload managed recordings expands the batch controls.
+- **Feature editor** · Details and Video views for a saved feature. Feature catalog returns to the list on narrow screens. Details shows an unsaved changes indicator while editing. Product from the five release products, title up to 240 characters, brief up to 1,800 characters, up to 12 date entries using `YYYY-MM-DD` or `YYYY-MM-DD to YYYY-MM-DD`, sort order 0–99999, and Draft, Published, or Archived visibility. Lower sort orders appear first within a product. Save feature reports a conflict if another change has updated the record.
+- **Video editor** · Current video, MP4 file picker, local preview, Clear selected file, Attach video, upload progress, Cancel upload, and Remove video. Failed uploads can be retried from the picker. The manager can also initialize a private catalog and select `managed_folder` for a batch upload. The batch skips attachments that already exist and can stop after the current recording. Each transfer uses 4 MiB chunks and the configurable default maximum is 512 MiB. Cancel applies to the upload phase.
 
 ## Script Files
 
@@ -36,7 +36,8 @@ As superadmin, open Manage features to find an existing feature or create a draf
 - `tools/prepare_release_review.py` prepares the normalized catalog, poster and overview from the ZIP in a private directory outside the checkout.
 - `tools/organize_release_review_videos.py` copies the checksum-identified recordings into product subfolders of `managed_folder` and writes a private media manifest.
 - `tests/test_release_review_sharepoint.py` covers Graph range requests, uploads, and handling unusable ranges.
-- `tests/test_release_review_browser.cjs` verifies desktop and emulated mobile playback against a running localhost preview.
+- `tests/test_release_review_browser.cjs` verifies desktop and emulated mobile viewer playback against a running localhost preview.
+- `tests/test_release_review_manager.cjs` and `tests/release_review_manager_fixture.py` exercise the authenticated manager in Edge against a temporary local Flask inventory and MP4.
 - `tests/test_release_review.py` covers authorization, seeding, revision conflicts, uploads, range reads, replacement and removal.
 
 ## Dependent & Impacted Files
@@ -49,7 +50,7 @@ This module uses EPR's atomic private JSON pattern. The persistent `inventory.js
 
 ## Data Flow
 
-1. The first authorized inventory request reconciles the private runtime seed into the persistent inventory.
+1. The first authorized inventory request reconciles the private runtime seed into the persistent inventory. The manager loads that inventory, computes the catalog counts and filters in the browser, and renders the selected record. Saves send the existing record revision and use the returned data to update the list and editor.
 2. The viewer receives display fields and authenticated media URLs. EPR checks publication and selected asset identity on every read. The streaming endpoint forwards the requested byte range to the configured backend and serves MP4 inline. SharePoint range requests use a short-lived download URL resolved server-side.
 3. The superadmin uploads the selected MP4 in retryable chunks to private temporary storage. The server checks the container and codecs and decodes the full file. EPR uploads the validated bytes under a fresh storage name. SharePoint uploads go into the selected product folder and store the resulting Graph item ID.
 4. EPR compares the active asset with the version seen when the replacement started. If it still matches, it atomically updates the pointer and records the action in the EPR audit log. The previous file remains available to storage operators for the agreed rollback retention period.
@@ -57,3 +58,7 @@ This module uses EPR's atomic private JSON pattern. The persistent `inventory.js
 ## Local preview
 
 Prepare the three private inputs with `python tools/prepare_release_review.py <handoff-zip> <private-directory>`. The command removes internal source map metadata from the seed, preserves all 79 briefs and copies the real overview and its poster. In a local environment with EPR auth disabled, set `EPR_RELEASE_REVIEW_LOCAL_PREVIEW` to that directory. Start `python run_server.py --no-sync --keep-cache --port 3127` and open `http://127.0.0.1:3127/release-review`. Set `EPR_RELEASE_REVIEW_LOCAL_MANAGED` to the copied `managed_folder` path to play local feature videos inline as well. The loopback server matches private manifest entries to seed features. Azure never uses these local preview settings.
+
+To inspect the manager on the full local server, enable EPR authentication, use an EPR superadmin session, and point `EPR_RELEASE_REVIEW_DATA_DIR` at a private local inventory or a private seed. Start `python run_server.py --no-sync --keep-cache --port 3127` and open `http://127.0.0.1:3127/release-review/manage`. Without a seed or inventory the manager opens its initialization form. The viewer-only local preview setting does not grant manager access.
+
+Run `node tests/test_release_review_manager.cjs` with Edge, the locked Node dependencies, and Python requirements installed. Set `EPR_TEST_PYTHON` when Python is in a virtual environment that is not active. Set `RELEASE_MANAGER_SCREENSHOTS` to an existing directory to capture both layouts. The test starts and stops its own loopback server and uses disposable data.

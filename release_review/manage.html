@@ -5,67 +5,129 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Manage R&amp;D Release Review</title>
-  <link rel="stylesheet" href="/release-review-assets/review.css">
-  <script defer src="/release-review-assets/manage.js"></script>
+  <link rel="stylesheet" href="/release-review-assets/review.css?v=manager-workspace">
+  <script defer src="/release-review-assets/manage.js?v=manager-workspace"></script>
 </head>
-<body>
-<main class="manager">
-  <header><a href="/release-review">R&amp;D Release Review</a></header>
-  <h1>Manage features</h1>
-  <p id="status" role="status" aria-live="polite"></p>
+<body class="manager-page">
+<header class="manager-topbar">
+  <div class="manager-width">
+    <span class="manager-brand"><span class="manager-mark" aria-hidden="true">R</span> R&amp;D Release Review</span>
+    <a href="/release-review">Open release review <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<main class="manager manager-width">
+  <div class="manager-heading">
+    <div>
+      <h1>Manage features</h1>
+      <p>Edit release entries, manage publication, and attach demo recordings.</p>
+    </div>
+    <div id="manager-actions" class="manager-actions" hidden>
+      <button id="overview" class="manager-button" type="button" aria-controls="editor" aria-pressed="false">Achievements film</button>
+      <button id="new-feature" class="manager-button primary" type="button" aria-controls="editor" aria-pressed="false"><span aria-hidden="true">+</span> Add feature</button>
+    </div>
+  </div>
+  <p id="status" class="manager-notice" role="status">Loading feature inventory…</p>
   <section id="bootstrap" class="manager-panel" hidden>
-    <h2>Initialize the private review</h2>
-    <form id="bootstrap-form">
-      <label>Prepared feature seed <input required name="seed" type="file" accept=".json,application/json"></label>
-      <label>Overview poster <input required name="poster" type="file" accept=".jpg,.jpeg,image/jpeg"></label>
-      <button>Initialize using EPR storage</button>
-    </form>
-  </section>
-  <div id="manage-content" class="manager-layout" hidden>
-    <section aria-label="Feature inventory" class="manager-panel">
-      <div class="manager-controls">
-        <label>Product <select id="product-filter"><option value="">All products</option></select></label>
-        <label>Publication <select id="visibility-filter"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
-        <label>Video <select id="video-filter"><option value="">All features</option><option value="with">With video</option><option value="without">Without video</option></select></label>
-      </div>
-      <button id="new-feature" type="button">Add feature</button>
-      <button id="overview" type="button">Achievements film</button>
-      <details id="managed-upload">
-        <summary>Upload managed recordings</summary>
-        <label>Select managed_folder <input id="managed-files" type="file" webkitdirectory multiple></label>
-        <button id="upload-managed" type="button">Upload selected recordings</button>
-        <button id="cancel-managed" type="button" disabled>Stop after current recording</button>
-        <p id="batch-status" role="status"></p>
-      </details>
-      <ul id="feature-list" aria-label="Features"></ul>
-    </section>
-    <section class="manager-panel" aria-labelledby="edit-title">
-      <h2 id="edit-title">Select a feature</h2>
-      <form id="feature-form" hidden>
-        <label>Title <input name="title" required maxlength="240"></label>
-        <label>Product <select name="product" required></select></label>
-        <label>Brief <textarea name="brief" required maxlength="1800" rows="4"></textarea></label>
-        <label>Reported dates <textarea name="dates" rows="2" aria-describedby="dates-help"></textarea></label>
-        <p id="dates-help">Use one YYYY-MM-DD date or YYYY-MM-DD to YYYY-MM-DD range per line. Leave blank when unknown.</p>
-        <div class="manager-controls">
-          <label>Sort order <input name="sort" type="number" min="0" max="99999" required></label>
-          <label>Publication <select name="visibility"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
-        </div>
-        <button>Save feature</button>
+    <div class="manager-body">
+      <h2>Initialize the private review</h2>
+      <form id="bootstrap-form">
+        <label>Prepared feature seed <input required name="seed" type="file" accept=".json,application/json"></label>
+        <label>Overview poster <input required name="poster" type="file" accept=".jpg,.jpeg,image/jpeg"></label>
+        <button class="manager-button primary">Initialize using EPR storage</button>
       </form>
-      <section id="video-tools" hidden>
-        <h3>Video</h3>
-        <video id="active-video" controls playsinline preload="metadata" hidden aria-label="Currently attached video"></video>
-        <p id="video-help"></p>
-        <label>Choose an MP4 <input id="video-file" type="file" accept="video/mp4,.mp4" aria-describedby="video-help"></label>
-        <video id="preview" controls playsinline preload="metadata" hidden aria-label="Preview of selected file"></video>
-        <progress id="upload-progress" max="100" value="0" hidden aria-label="Video upload progress"></progress>
-        <p id="upload-status" role="status"></p>
-        <button id="attach" type="button" disabled>Attach video</button>
-        <button id="cancel" type="button" disabled>Cancel upload</button>
-        <button id="remove" type="button" hidden>Remove video</button>
+    </div>
+  </section>
+  <div id="manage-content" hidden>
+    <dl id="inventory-summary" class="manager-summary">
+      <div><dt>Total features</dt><dd id="total-count">0</dd></div>
+      <div><dt>Published</dt><dd id="published-count">0</dd></div>
+      <div><dt>With video</dt><dd id="attached-count">0</dd></div>
+    </dl>
+    <div id="manager-layout" class="manager-layout">
+      <section id="catalog" class="manager-panel manager-catalog" aria-labelledby="catalog-title">
+        <div class="catalog-header">
+          <div class="manager-section-heading">
+            <h2 id="catalog-title">Feature catalog</h2>
+            <button id="clear-filters" class="manager-link" type="button" hidden>Clear filters</button>
+          </div>
+          <label class="catalog-search">
+            <span class="sr">Search features</span>
+            <input id="feature-search" type="search" placeholder="Search features…" autocomplete="off">
+          </label>
+          <div class="manager-controls catalog-filters">
+            <label>Product <select id="product-filter"><option value="">All products</option></select></label>
+            <label>Publication <select id="visibility-filter"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
+            <label>Video <select id="video-filter"><option value="">All features</option><option value="with">With video</option><option value="without">Without video</option></select></label>
+          </div>
+        </div>
+        <p id="result-count" class="catalog-count" role="status"></p>
+        <ul id="feature-list" aria-label="Features"></ul>
+        <p id="catalog-empty" class="catalog-empty" hidden></p>
+        <details id="managed-upload" class="manager-batch" hidden>
+          <summary>Upload managed recordings</summary>
+          <p>Select the managed folder to attach matching recordings in bulk.</p>
+          <label>Managed folder <input id="managed-files" type="file" webkitdirectory multiple></label>
+          <div class="manager-actions">
+            <button id="upload-managed" class="manager-button" type="button" disabled>Upload recordings</button>
+            <button id="cancel-managed" class="manager-button" type="button" disabled>Stop after current recording</button>
+          </div>
+          <p id="batch-status" class="manager-notice" role="status"></p>
+        </details>
       </section>
-    </section>
+      <section id="editor" class="manager-panel manager-editor" aria-labelledby="edit-title">
+        <div class="editor-header">
+          <button id="back-to-catalog" class="manager-link manager-back" type="button">← Feature catalog</button>
+          <div id="editor-meta" class="editor-meta" hidden>
+            <span id="editor-product"></span>
+            <span id="editor-publication" class="manager-badge"></span>
+          </div>
+          <h2 id="edit-title" tabindex="-1">Select a feature</h2>
+          <p id="editor-hint"></p>
+        </div>
+        <div id="editor-switch" class="editor-switch" role="group" aria-label="Editor views" hidden>
+          <button id="show-details" type="button" aria-pressed="true" aria-controls="feature-form">Details</button>
+          <button id="show-video" type="button" aria-pressed="false" aria-controls="video-tools">Video <span id="video-indicator" class="video-dot" hidden></span></button>
+        </div>
+        <p id="edit-status" class="manager-notice editor-notice" role="status"></p>
+        <form id="feature-form" hidden>
+          <div class="manager-body">
+            <label>Title <input name="title" required maxlength="240"></label>
+            <div class="manager-controls details-fields">
+              <label>Product <select name="product" required></select></label>
+              <label>Publication <select name="visibility" aria-describedby="publication-help"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+            </div>
+            <p id="publication-help" class="field-help">Published features appear in the release review.</p>
+            <label>Brief <textarea name="brief" required maxlength="1800" rows="3"></textarea></label>
+            <label>Reported dates <textarea name="dates" rows="2" placeholder="YYYY-MM-DD" aria-describedby="dates-help"></textarea></label>
+            <p id="dates-help" class="field-help">Enter one YYYY-MM-DD date or YYYY-MM-DD to YYYY-MM-DD range per line.</p>
+            <label class="sort-field">Sort order <input name="sort" type="number" min="0" max="99999" required aria-describedby="sort-help"></label>
+            <p id="sort-help" class="field-help">Lower numbers appear first.</p>
+          </div>
+          <div class="editor-footer">
+            <span id="change-state">Changes apply when saved.</span>
+            <button class="manager-button primary" type="submit">Save feature</button>
+          </div>
+        </form>
+        <section id="video-tools" class="manager-body" aria-labelledby="video-title" hidden>
+          <h3 id="video-title">Demo recording</h3>
+          <p id="video-state" class="media-state"></p>
+          <video id="active-video" controls playsinline preload="none" hidden aria-label="Currently attached video"></video>
+          <div class="media-upload">
+            <p id="video-help" class="field-help"></p>
+            <label>Choose an MP4 <input id="video-file" type="file" accept="video/mp4,.mp4" aria-describedby="video-help"></label>
+            <video id="preview" controls playsinline preload="metadata" hidden aria-label="Preview of selected file"></video>
+            <progress id="upload-progress" max="100" value="0" hidden aria-label="Video upload progress"></progress>
+            <p id="upload-status" class="manager-notice" role="status"></p>
+            <div class="manager-actions">
+              <button id="attach" class="manager-button primary" type="button" disabled>Attach video</button>
+              <button id="clear-video" class="manager-button" type="button" hidden>Clear selected file</button>
+              <button id="cancel" class="manager-button" type="button" disabled>Cancel upload</button>
+              <button id="remove" class="manager-button danger" type="button" hidden>Remove video</button>
+            </div>
+          </div>
+        </section>
+      </section>
+    </div>
   </div>
 </main>
 </body>

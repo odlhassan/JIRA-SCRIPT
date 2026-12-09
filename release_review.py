@@ -223,7 +223,10 @@ def register_release_review(app, default_directory):
     @app.get("/release-review/manage")
     def release_review_manager():
         require_manager()
-        return send_file(ASSETS / "manage.html")
+        response = send_file(ASSETS / "manage.html")
+        response.cache_control.private = True
+        response.cache_control.no_store = True
+        return response
 
     @app.get("/release-review-assets/<name>")
     def release_review_asset(name):
