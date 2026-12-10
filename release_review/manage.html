@@ -56,7 +56,7 @@
           </label>
           <div class="manager-controls catalog-filters">
             <label>Product <select id="product-filter"><option value="">All products</option></select></label>
-            <label>Publication <select id="visibility-filter"><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
+            <label>Publication <select id="visibility-filter"><option value="">All statuses</option><option value="published">Published internally</option><option value="public">Public</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
             <label>Video <select id="video-filter"><option value="">All features</option><option value="with">With video</option><option value="without">Without video</option></select></label>
           </div>
         </div>
@@ -94,9 +94,9 @@
             <label>Title <input name="title" required maxlength="240"></label>
             <div class="manager-controls details-fields">
               <label>Product <select name="product" required></select></label>
-              <label>Publication <select name="visibility" aria-describedby="publication-help"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+              <label>Publication <select name="visibility" aria-describedby="publication-help"><option value="draft">Draft</option><option value="published">Published internally</option><option value="public">Public (anyone with the link)</option><option value="archived">Archived</option></select></label>
             </div>
-            <p id="publication-help" class="field-help">Published features appear in the release review.</p>
+            <p id="publication-help" class="field-help">Published internally requires EPR sign-in. Public exposes the card and its recording to anyone with the link. Choose Public only for cleared material. Replacing a public video returns the feature to internal visibility.</p>
             <label>Brief <textarea name="brief" required maxlength="1800" rows="3"></textarea></label>
             <label>Reported dates <textarea name="dates" rows="2" placeholder="YYYY-MM-DD" aria-describedby="dates-help"></textarea></label>
             <p id="dates-help" class="field-help">Enter one YYYY-MM-DD date or YYYY-MM-DD to YYYY-MM-DD range per line.</p>

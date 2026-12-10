@@ -66,7 +66,7 @@
     announce('upload-status', message, error);
   }
 
-  const visibilityLabels = {published: 'Published', draft: 'Draft', archived: 'Archived'};
+  const visibilityLabels = {published: 'Published internally', public: 'Public', draft: 'Draft', archived: 'Archived'};
 
   function setBadge(badge, visibility) {
     badge.className = 'manager-badge';
@@ -122,7 +122,7 @@
   function drawSummary() {
     const rows = inventory.features;
     byId('total-count').textContent = rows.length;
-    byId('published-count').textContent = rows.filter(row => row.visibility === 'published').length;
+    byId('published-count').textContent = rows.filter(row => ['published', 'public'].includes(row.visibility)).length;
     byId('attached-count').textContent = rows.filter(row => row.video_url).length;
   }
   function setVideo(video, url) {

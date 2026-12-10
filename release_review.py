@@ -61,7 +61,7 @@ def feature_fields(body):
             raise ValueError(f"Enter a {field} of up to {limit} characters.")
         result[field] = value.strip()
     product, visibility, order = (body.get(key) for key in ("product", "visibility", "sort"))
-    if product not in PRODUCTS or visibility not in ("published", "draft", "archived"):
+    if product not in PRODUCTS or visibility not in ("published", "public", "draft", "archived"):
         raise ValueError("Choose a product and publication status.")
     if type(order) is not int or not 0 <= order <= 99999:
         raise ValueError("Enter a sort order from 0 to 99999.")
@@ -177,8 +177,13 @@ def register_release_review(app, default_directory):
             save(state)
         return state
 
+    def is_internal_viewer():
+        return bool(getattr(g, "epr_user", None)) or (
+            local_preview and request.remote_addr in {"127.0.0.1", "::1"}
+        )
+
     def require_viewer():
-        if not getattr(g, "epr_user", None) and not (local_preview and request.remote_addr in {"127.0.0.1", "::1"}):
+        if not is_internal_viewer():
             abort(403)
 
     def require_manager():
@@ -217,7 +222,6 @@ def register_release_review(app, default_directory):
 
     @app.get("/release-review")
     def release_review_page():
-        require_viewer()
         return send_file(ASSETS / "index.html")
 
     @app.get("/release-review/manage")
@@ -230,10 +234,10 @@ def register_release_review(app, default_directory):
 
     @app.get("/release-review-assets/<name>")
     def release_review_asset(name):
-        require_viewer()
         if name == "manage.js":
             require_manager()
         if name == "poster.jpg" and poster_path.is_file():
+            require_viewer()
             return send_file(poster_path)
         if name not in ASSET_FILES:
             abort(404)
@@ -241,16 +245,19 @@ def register_release_review(app, default_directory):
 
     @app.get("/api/release-review")
     def release_review_inventory():
-        require_viewer()
+        internal = is_internal_viewer()
         with lock:
             state = inventory()
-            overview = state["overview"]
+            overview = state["overview"] if internal else None
             overview_url = f"/api/release-review/media/overview/{overview['id']}" if overview else None
-            if not overview_url and local_preview and (managed_local_file("overview") or (Path(preview_dir) / "achievements.mp4").is_file()):
+            if internal and not overview_url and local_preview and (managed_local_file("overview") or (Path(preview_dir) / "achievements.mp4").is_file()):
                 overview_url = "/api/release-review/media/local-overview"
-            return jsonify(products=PRODUCTS, overview_url=overview_url,
+            scopes = ("published", "public") if internal else ("public",)
+            rows = [f for f in sorted_features(state) if f["visibility"] in scopes]
+            products = PRODUCTS if internal else [p for p in PRODUCTS if any(f["product"] == p for f in rows)]
+            return jsonify(products=products, overview_url=overview_url, public_view=not internal,
                            can_manage=bool(getattr(g, "epr_user", {}).get("is_superadmin")),
-                           features=[viewer_feature(f) for f in sorted_features(state) if f["visibility"] == "published"])
+                           features=[viewer_feature(f) for f in rows])
 
     @app.get("/api/release-review/media/local-overview")
     @app.get("/api/release-review/media/local/<feature_id>")
@@ -261,7 +268,7 @@ def register_release_review(app, default_directory):
         if feature_id:
             with lock:
                 feature, video = target(inventory(), feature_id)
-            if not feature or video or feature["visibility"] != "published":
+            if not feature or video or feature["visibility"] not in ("published", "public"):
                 abort(404)
             source = managed_local_file(feature.get("legacy_key"))
         else:
@@ -275,14 +282,19 @@ def register_release_review(app, default_directory):
     @app.get("/api/release-review/media/<feature_id>/<asset_id>")
     @app.get("/api/release-review/manage/media/<feature_id>/<asset_id>")
     def release_review_stream(feature_id, asset_id):
-        require_viewer()
         management = request.path.startswith("/api/release-review/manage/")
         if management:
             require_manager()
+        internal = is_internal_viewer()
         with lock:
             feature, video = target(inventory(), feature_id)
-        if not video or video["id"] != asset_id or (feature and feature["visibility"] != "published" and not management):
+        if not video or video["id"] != asset_id:
             abort(404)
+        if not management:
+            if feature is None:
+                require_viewer()
+            elif feature["visibility"] not in (("public", "published") if internal else ("public",)):
+                abort(404)
         if video.get("provider") == "app_service":
             source = disk_media / f"{video['id']}.mp4"
             if not source.is_file() or source.stat().st_size != video["bytes"]:
@@ -401,6 +413,10 @@ def register_release_review(app, default_directory):
 
     def replace_video(state, feature, video):
         if feature is not None:
+            # A replacement is a different recording. Require an explicit
+            # Public save for the new asset, even on an already public card.
+            if feature["visibility"] == "public":
+                feature["visibility"] = "published"
             feature.update(video=video, revision=feature["revision"] + 1)
         else:
             state["overview"] = video

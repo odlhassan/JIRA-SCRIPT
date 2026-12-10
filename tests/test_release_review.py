@@ -62,7 +62,16 @@ class ReleaseReviewTests(unittest.TestCase):
 
     def test_authorization_for_anonymous_member_admin_and_owner(self):
         media = API + "/media/overview/0"
-        self.assertEqual(self.client.get("/release-review").status_code, 302)
+        with self.client.get("/release-review") as response:
+            self.assertEqual(response.status_code, 200)
+        public = self.client.get(API).json
+        self.assertEqual(public["features"], [])
+        self.assertFalse(public["can_manage"])
+        self.assertIsNone(public["overview_url"])
+        for endpoint in ("/", "/settings", "/release-review/manage", "/release-review-assets/manage.js", "/release-review-assets/poster.jpg"):
+            self.assertEqual(self.client.get(endpoint).status_code, 302)
+        self.assertEqual(self.client.get(ADMIN).status_code, 401)
+        self.assertEqual(self.client.post(ADMIN + "/features", json={}, headers=ORIGIN).status_code, 401)
         self.assertEqual(self.client.get(media).status_code, 401)
         for account, role in (("member", "member"), ("admin", "admin")):
             self.login(account, role)
@@ -80,6 +89,49 @@ class ReleaseReviewTests(unittest.TestCase):
             self.assertTrue(response.cache_control.private)
             self.assertTrue(response.cache_control.no_store)
         self.assertEqual(self.client.post(ADMIN + "/features", json={}).status_code, 403)
+
+    def test_anonymous_inventory_and_ranges_only_for_explicitly_public_asset(self):
+        self.login()
+        admin = self.client.get(ADMIN).json["features"]
+        selected = next(row for row in admin if row["product"] == "OmniChat")
+        private = next(row for row in admin if row["product"] == "OmniConnect")
+        self.assertEqual(self.client.put(ADMIN + "/features/" + selected["id"],
+                         json=dict(selected, visibility="public"), headers=ORIGIN).status_code, 200)
+        p = self.root / "data" / "inventory.json"
+        state = json.loads(p.read_text(encoding="utf8"))
+        media_dir = p.parent / "media"
+        media_dir.mkdir()
+        for item, asset_id in ((selected, "1" * 32), (private, "2" * 32)):
+            payload = b"0123456789"
+            state["features"][item["id"]]["video"] = {
+                "id": asset_id, "provider": "app_service", "bytes": len(payload),
+            }
+            (media_dir / (asset_id + ".mp4")).write_bytes(payload)
+        p.write_text(json.dumps(state), encoding="utf8")
+
+        self.assertTrue(self.client.get(API).json["can_manage"])
+        self.assertEqual(len(self.client.get(API).json["features"]), 2)
+        self.client.delete_cookie("epr_jira_session")
+        page = self.client.get(API).json
+        self.assertTrue(page["public_view"])
+        self.assertFalse(page["can_manage"])
+        self.assertEqual(page["products"], ["OmniChat"])
+        self.assertEqual([row["id"] for row in page["features"]], [selected["id"]])
+        public_video = page["features"][0]["video_url"]
+        with self.client.get(public_video, headers={"Range": "bytes=3-6"}) as result:
+            self.assertEqual((result.status_code, result.data, result.mimetype), (206, b"3456", "video/mp4"))
+        self.assertEqual(self.client.head(public_video).status_code, 200)
+        private_video = f"{API}/media/{private['id']}/{'2' * 32}"
+        self.assertEqual(self.client.get(private_video).status_code, 404)
+
+        # Revoking publication must also revoke the previously visible media URL.
+        self.login()
+        selected = next(row for row in self.client.get(ADMIN).json["features"] if row["id"] == selected["id"])
+        self.assertEqual(self.client.put(ADMIN + "/features/" + selected["id"],
+                         json=dict(selected, visibility="published"), headers=ORIGIN).status_code, 200)
+        self.client.delete_cookie("epr_jira_session")
+        self.assertEqual(self.client.get(public_video).status_code, 404)
+        self.assertEqual(self.client.get(API).json["features"], [])
 
     def test_seed_is_idempotent_and_archive_is_private(self):
         self.login()
@@ -146,6 +198,9 @@ class ReleaseReviewTests(unittest.TestCase):
             with patch("release_review.validate_video", return_value=12.5):
                 self.assertEqual(self.client.post(upload(b"0123456789"), headers=ORIGIN).status_code, 200)
             prior_url = self.client.get(API).json["features"][0]["video_url"]
+            approved = self.client.get(ADMIN).json["features"][0]
+            self.assertEqual(self.client.put(ADMIN + "/features/" + target,
+                             json=dict(approved, visibility="public"), headers=ORIGIN).status_code, 200)
             response = self.client.get(prior_url, headers={"Range": "bytes=3-6"})
             self.assertEqual((response.status_code, response.data, response.mimetype), (206, b"3456", "video/mp4"))
             self.assertEqual(response.headers["Content-Range"], "bytes 3-6/10")
@@ -156,6 +211,7 @@ class ReleaseReviewTests(unittest.TestCase):
             with patch("release_review.validate_video", return_value=21.5):
                 self.assertEqual(self.client.post(upload(b"9876543210"), headers=ORIGIN).status_code, 200)
             new_url = self.client.get(API).json["features"][0]["video_url"]
+            self.assertEqual(self.client.get(ADMIN).json["features"][0]["visibility"], "published")
             self.assertEqual(self.client.get(prior_url).status_code, 404)
             self.assertEqual(self.client.get(new_url).data, b"9876543210")
             self.assertEqual(self.client.delete(ADMIN + "/video/" + target, headers=ORIGIN).status_code, 204)

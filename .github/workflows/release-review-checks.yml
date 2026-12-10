@@ -1,0 +1,27 @@
+name: Release Review access checks
+on:
+  push:
+    branches: [epr-public-release-review]
+  pull_request:
+    paths:
+      - 'epr_auth.py'
+      - 'release_review.py'
+      - 'release_review/**'
+      - 'tests/test_release_review.py'
+      - '.github/workflows/release-review-checks.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_release_review.py -v
+      - run: node --check release_review/review.js && node --check release_review/manage.js

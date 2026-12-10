@@ -180,11 +180,23 @@ def register_epr_auth(app, oauth_directory: Path, report_files):
     public = {'/login', '/epr-login.css', '/epr-login.js', '/access-pending', '/healthz', '/favicon.ico', '/api/auth/me', '/api/auth/logout',
               '/api/jira-auth/login', '/api/jira-auth/callback', '/api/jira-auth/status', '/api/jira-auth/logout'}
 
+    def public_release_read(path, method):
+        if method not in ('GET', 'HEAD'):
+            return False
+        return path in {
+            '/release-review', '/api/release-review',
+            '/release-review-assets/review.css', '/release-review-assets/review.js',
+        } or bool(re.fullmatch(r'/api/release-review/media/[a-f0-9]{32}/[a-f0-9]{32}', path))
+
     @app.before_request
     def protect_epr():
         if not enabled or request.path in public:
             return None
         user = current_user()
+        if public_release_read(request.path, request.method):
+            if user and user['active'] and user['approved']:
+                g.epr_user = user
+            return None  # The Release Review handlers filter all anonymous data.
         if not user:
             return denial('Sign in to EPR with Atlassian.', 401)
         if not user['active'] or not user['approved']:
