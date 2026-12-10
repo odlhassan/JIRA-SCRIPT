@@ -19,11 +19,22 @@ try {
 const rows = data.features.map(row => ({...row, name: row.title, dates: row.recorded_date_ranges}));
 const products = data.products;
 el('manage-review').hidden = !data.can_manage;
-if (data.overview_url) film.src = data.overview_url;
-else {
-  film.removeAttribute('controls');
-  filmStatus.hidden = false;
-  filmStatus.textContent = 'The achievements film is awaiting upload.';
+if (!data.public_view) {
+  el('achievements').hidden = false;
+  if (data.overview_url) {
+    film.poster = '/release-review-assets/poster.jpg';
+    film.src = data.overview_url;
+  } else {
+    film.removeAttribute('controls');
+    filmStatus.hidden = false;
+    filmStatus.textContent = 'The achievements film is awaiting upload.';
+  }
+} else {
+  el('achievements').style.display = 'none';
+  const intro = document.querySelector('.hero-intro');
+  if (intro) intro.replaceChildren(Object.assign(document.createElement('p'), {
+    textContent: 'Explore the latest feature demos from Octopus Digital.'
+  }));
 }
 const pauseOtherVideos = event => {
   document.querySelectorAll('video').forEach(video => {
@@ -80,6 +91,7 @@ function grouping(items, withVideo){
   const grid=create('div',undefined,'feature-grid');
   for(const x of group){
    const card=create('article',undefined,'feature-card'+(withVideo?' demo-card':''));
+   card.id = 'feature-' + x.id;
    const body=create('div',undefined,'feature-card-body');
    const title=create('h5',x.name,'feature-card-title');
    const date=dateLabel(x);
@@ -108,4 +120,8 @@ function grouping(items, withVideo){
 grouping(demos,true); grouping(others,false);
 }
 search.addEventListener('input',render);from.addEventListener('change',()=>{if(from.value&&to.value&&from.value>to.value)to.value=from.value;undated.checked=false;render()});to.addEventListener('change',()=>{if(from.value&&to.value&&to.value<from.value)from.value=to.value;undated.checked=false;render()});undated.addEventListener('change',render);el('all-dates').addEventListener('click',()=>setDates(first,last,true));el('reset').addEventListener('click',()=>{search.value='';current='';setDates(first,last,true);search.focus()});render();
+if (/^#feature-[a-f0-9]{32}$/.test(location.hash)) {
+  const targetCard = el(location.hash.slice(1));
+  if (targetCard) targetCard.scrollIntoView({block: 'start'});
+}
 })();
