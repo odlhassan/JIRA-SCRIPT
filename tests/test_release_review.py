@@ -90,6 +90,20 @@ class ReleaseReviewTests(unittest.TestCase):
             self.assertTrue(response.cache_control.no_store)
         self.assertEqual(self.client.post(ADMIN + "/features", json={}).status_code, 403)
 
+    def test_product_releases_uses_shared_viewer_and_validates_product_slug(self):
+        for path, title, product in (
+            ("/release-review", "R&amp;D Release Review", None),
+            ("/product-releases", "Product Releases", ""),
+            ("/product-releases/fintech-fuel", "Product Releases", "Fintech Fuel"),
+        ):
+            with self.client.get(path) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f"<title>{title}</title>", response.get_data(as_text=True))
+                if product is not None:
+                    self.assertIn(f'data-product="{product}"', response.get_data(as_text=True))
+        self.assertEqual(self.client.get("/product-releases/unknown").status_code, 404)
+        self.assertEqual(self.client.get(ADMIN).status_code, 401)
+
     def test_anonymous_inventory_and_ranges_only_for_explicitly_public_asset(self):
         self.login()
         admin = self.client.get(ADMIN).json["features"]
@@ -120,7 +134,8 @@ class ReleaseReviewTests(unittest.TestCase):
         public_video = page["features"][0]["video_url"]
         with self.client.get(public_video, headers={"Range": "bytes=3-6"}) as result:
             self.assertEqual((result.status_code, result.data, result.mimetype), (206, b"3456", "video/mp4"))
-        self.assertEqual(self.client.head(public_video).status_code, 200)
+        with self.client.head(public_video) as result:
+            self.assertEqual(result.status_code, 200)
         private_video = f"{API}/media/{private['id']}/{'2' * 32}"
         self.assertEqual(self.client.get(private_video).status_code, 404)
 

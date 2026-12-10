@@ -364,7 +364,7 @@ Before promoting the [R&D Release Review](RD_RELEASE_REVIEW.md) to production, v
 - Set `EPR_RELEASE_REVIEW_DATA_DIR=/home/data/release_review_data` if the capacity database is stored outside the persistent `/home/data` directory. The default is a sibling directory of the capacity database. Back up the inventory with other mutable EPR state. Retain the single Gunicorn worker and single App Service instance for atomic JSON and upload state.
 - `EPR_RELEASE_REVIEW_MAX_BYTES` defaults to 536870912 bytes. The server accepts 4 MiB chunks over the existing origin. Confirm App Service has capacity for temporary files during upload and validation. EPR cleans up canceled transfers and expired incomplete transfers when a new upload begins. Use container soft delete and the approved rollback retention policy. Remove only assets confirmed to be unreferenced by the inventory after the retention window. A timed-out process can also leave an unreferenced validated Blob or a local staging file.
 - Transfer the normalized private `seed.json` and overview `poster.jpg` to the Release Review data directory through the approved EPR operator path. Keep both files outside Git. The first authorized inventory request seeds the review. On staging, sign in as superadmin, attach the full achievements film from the handoff and the approved original feature MP4s. Compare each recording to the feature and review for customer and operational details before attaching. Preserve duration and narration. When needed, encode as H.264/AAC MP4 with fast start. Leave uncertain or unavailable items in More features. Record source status and verify each attachment before counting it.
-- As an approved EPR viewer, open `/release-review` on desktop and mobile, start the overview and feature videos, seek in each video and confirm a `206 Partial Content` response with `Content-Type: video/mp4`. Verify the 79 seed rows and the two month hits for one feature spanning October and November. Confirm a signed-out request cannot read the media and that an ordinary EPR admin cannot manage assets. Validate create, edit, upload, preview, publish, replace, failed replacement, removal and audit in staging before using the standard Azure deploy workflow.
+- As an approved EPR viewer, open `/release-review` on desktop and mobile, start the overview and feature videos, seek in each video and confirm a `206 Partial Content` response with `Content-Type: video/mp4`. Verify the 79 seed rows and the two month hits for one feature spanning October and November. Confirm a signed-out request cannot read internal media and that an ordinary EPR admin cannot manage assets. Validate create, edit, upload, preview, publish, replace, failed replacement, removal and audit in staging before using the standard Azure deploy workflow.
 
 ### SharePoint or OneDrive for Business media
 
@@ -379,3 +379,26 @@ Before promoting the [R&D Release Review](RD_RELEASE_REVIEW.md) to production, v
 2. On a fresh deployment, open `/release-review/manage` as an EPR superadmin. Initialize the private catalog with the prepared `seed.json` and `poster.jpg`. The recordings and catalog are stored in the persistent `/home/data/release_review_data` tree outside the app package.
 3. Select the local `managed_folder` in Upload managed recordings. The manager maps feature file prefixes to seed keys and maps the Overview directory to the achievements film. Re-run a partial batch to pick up missing attachments.
 4. Verify normal EPR viewers can start and seek in the largest videos. Retain the private OneDrive source copies and manage media storage retention with the EPR application.
+
+### Product Releases hostname
+
+The main EPR deployment serves `/product-releases` and `/product-releases/<product>` from the shared Release Review module. Deploy that change before setting up the optional `releasenotes.azurewebsites.net` app.
+
+The second app runs only the gateway in `deploy/product_releases_gateway/`. It maps `/<product>` to EPR's product route and forwards the public viewer assets, catalog and approved feature-video range requests. It forwards no session cookies or authorization and follows no upstream redirects. EPR checks publication on each media read. Keep the EPR inventory, Azure or SharePoint credentials, and management routes on the primary app.
+
+In an authenticated Azure CLI session, look up EPR's resource group and dedicated Linux App Service plan. Check current CPU, memory, and instance scaling in Azure before sharing the plan, since the gateway shares compute and relays video traffic. Create the new app on that existing plan only after Azure confirms the name `releasenotes` and the plan has capacity. The exact hostname requires the original global hostname format. Azure portal creation can assign a hashed hostname by default. Inspect the hostname that Azure returns before deploying the gateway.
+
+From the repository root, with the existing EPR resource group and plan name assigned to `$eprResourceGroup` and `$eprPlan`:
+
+```powershell
+az appservice plan show --resource-group $eprResourceGroup --name $eprPlan --query "{sku:sku.name,linux:reserved,instances:sku.capacity}"
+$releaseHostname = az webapp create --resource-group $eprResourceGroup --plan $eprPlan --name releasenotes --runtime "PYTHON:3.11" --query defaultHostName -o tsv
+if ($LASTEXITCODE -ne 0 -or $releaseHostname -ne "releasenotes.azurewebsites.net") { throw "Azure did not allocate the requested release-notes hostname." }
+az webapp config appsettings set --resource-group $eprResourceGroup --name releasenotes --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true --output none
+az webapp config set --resource-group $eprResourceGroup --name releasenotes --startup-file "gunicorn --threads 4 --timeout 120 --bind 0.0.0.0:8000 gateway:app" --output none
+$releaseGatewayZip = Join-Path ([System.IO.Path]::GetTempPath()) ("epr-release-gateway-" + [guid]::NewGuid() + ".zip")
+Compress-Archive -Path deploy/product_releases_gateway/gateway.py,deploy/product_releases_gateway/requirements.txt -DestinationPath $releaseGatewayZip
+az webapp deploy --resource-group $eprResourceGroup --name releasenotes --src-path $releaseGatewayZip --type zip
+```
+
+Open `https://releasenotes.azurewebsites.net/omniconnect` in a signed-out browser. Confirm the Product Releases heading, OmniConnect selection and URL. Check that a deliberately public feature video plays and seeks, and that the management and overview endpoints return 404 on the gateway. Viewers can follow **EPR home** to sign in on EPR for internal features.

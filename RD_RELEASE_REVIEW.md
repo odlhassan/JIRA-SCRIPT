@@ -4,6 +4,8 @@
 
 The review opens at `/release-review` from EPR Reports. The seed adds 79 features across OmniConnect (35), Fintech Fuel (21), Digital Log (10), OmniChat (10), and OmniDocs (3). Each record has its own EPR ID. Seeding uses the legacy key to recognize existing features, including archived records, and preserves edits on restart. The total shows published feature rows. The separate achievements film does not affect the feature-video count.
 
+Product Releases is a second entry point to the same viewer at `/product-releases`. Open `/product-releases/fintech-fuel` to preselect Fintech Fuel. Selecting a product or clearing the filters updates the shareable URL. Unknown slugs return HTTP 404. The optional [public hostname](AZURE_APP_SERVICE.md#product-releases-hostname) serves the signed-out view.
+
 The viewer is available without sign-in. Signed-out visitors see only features explicitly marked Public. Approved EPR viewers also see features marked Published internally, plus the private achievements film. The same feature-card link is available to the audiences allowed to see that feature; no other EPR report is opened. Each feature with an attached video appears in Feature videos. Published features without a video appear in More features. Date filters include a feature when any recorded interval overlaps the selected range. The Include undated features toggle controls rows with no dates. Month and manual date changes turn off inclusion of undated features. All dates and Clear filters restore it.
 
 ## Business Cases
@@ -12,6 +14,7 @@ EPR viewers can browse what the five product teams built during the September to
 
 ## Examples
 
+- Product Releases opens OmniConnect at /product-releases/omniconnect. **Clear filters** returns to the all-products URL.
 - The October–November example in the private seed appears once in the total and matches both October 27 and November 12.
 - A feature with a date range from October 1 to November 30 appears in either October or November. A feature with no dates appears only when Include undated features is on.
 - Removing an uploaded video from a published feature immediately moves its card to More features. An archived or draft feature is visible in management only.
@@ -32,6 +35,7 @@ As superadmin, open Manage features. On desktop the first saved feature opens al
 ## Script Files
 
 - `release_review.py` handles viewer, admin, validation, uploads and byte ranges. `release_review_sharepoint.py` reads and uploads SharePoint media through Microsoft Graph.
+- `deploy/product_releases_gateway/gateway.py` serves the public hostname by forwarding viewer requests to EPR.
 - `release_review/` contains the viewer and superadmin HTML, CSS and JavaScript. The supplied seed and overview poster ship separately as private runtime files.
 - `tools/prepare_release_review.py` prepares the normalized catalog, poster and overview from the ZIP in a private directory outside the checkout.
 - `tools/organize_release_review_videos.py` copies the checksum-identified recordings into product subfolders of `managed_folder` and writes a private media manifest.
@@ -51,7 +55,7 @@ This module uses EPR's atomic private JSON pattern. The persistent `inventory.js
 ## Data Flow
 
 1. The first authorized inventory request reconciles the private runtime seed into the persistent inventory. The manager loads that inventory, computes the catalog counts and filters in the browser, and renders the selected record. Saves send the existing record revision and use the returned data to update the list and editor.
-2. The viewer receives display fields and same-origin media URLs scoped to each feature’s visibility. EPR checks publication and selected asset identity on every read. The streaming endpoint forwards the requested byte range to the configured backend and serves MP4 inline. SharePoint range requests use a short-lived download URL resolved server-side.
+2. Both EPR entry points render the same shell. Product Releases passes the selected product to the browser. The public hostname forwards the shell, catalog and approved video reads to EPR without browser credentials. The viewer receives display fields and same-origin media URLs scoped to each feature’s visibility. EPR checks publication and selected asset identity on every read. The streaming endpoint forwards the requested byte range to the configured backend and serves MP4 inline. SharePoint range requests use a short-lived download URL resolved server-side.
 3. The superadmin uploads the selected MP4 in retryable chunks to private temporary storage. The server checks the container and codecs and decodes the full file. EPR uploads the validated bytes under a fresh storage name. SharePoint uploads go into the selected product folder and store the resulting Graph item ID.
 4. EPR compares the active asset with the version seen when the replacement started. If it still matches, it atomically updates the pointer and records the action in the EPR audit log. The previous file remains available to storage operators for the agreed rollback retention period.
 

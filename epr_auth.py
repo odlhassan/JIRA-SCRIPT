@@ -184,9 +184,9 @@ def register_epr_auth(app, oauth_directory: Path, report_files):
         if method not in ('GET', 'HEAD'):
             return False
         return path in {
-            '/release-review', '/api/release-review',
+            '/release-review', '/product-releases', '/api/release-review',
             '/release-review-assets/review.css', '/release-review-assets/review.js',
-        } or bool(re.fullmatch(r'/api/release-review/media/[a-f0-9]{32}/[a-f0-9]{32}', path))
+        } or bool(re.fullmatch(r'/product-releases/[a-z0-9-]+|/api/release-review/media/[a-f0-9]{32}/[a-f0-9]{32}', path))
 
     @app.before_request
     def protect_epr():

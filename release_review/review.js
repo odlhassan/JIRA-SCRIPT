@@ -42,7 +42,10 @@ const pauseOtherVideos = event => {
   });
 };
 film.addEventListener('play', pauseOtherVideos);
-let current='';const search=el('search'), from=el('from'), to=el('to'), undated=el('undated');
+const productReleases = document.body.dataset.productReleases === 'true';
+const routePrefix = location.pathname.startsWith('/product-releases') ? '/product-releases' : '';
+let current = document.body.dataset.product || '';
+const search=el('search'), from=el('from'), to=el('to'), undated=el('undated');
 const recorded = rows.flatMap(row => row.dates.flat());
 const first = recorded.reduce((earliest, value) => value < earliest ? value : earliest, '2026-09-01');
 const last = recorded.reduce((latest, value) => value > latest ? value : latest, '2026-12-04');
@@ -56,7 +59,16 @@ const format=d=>fmt.format(new Date(d+'T00:00:00Z'));
 el('total').textContent=rows.length;
 const playable = row => Boolean(row.video_url);
 el('product-count').textContent = new Set(rows.map(row => row.product)).size;
-const tabs=new Map();for(const p of ['',...products]){const b=create('button');b.type='button';b.append(create('span',p||'All products'),create('span',p?rows.filter(x=>x.product===p).length:rows.length));b.addEventListener('click',()=>{current=p;render()});tabs.set(p,b);el('products').append(b)}
+function selectProduct(product) {
+  current = product;
+  if (productReleases) {
+    const slug = product.toLowerCase().replaceAll(' ', '-');
+    history.replaceState(null, '', (routePrefix + (slug ? '/' + slug : '')) || '/');
+  }
+}
+const availableProducts = new Set(products);
+if (current) availableProducts.add(current);
+const tabs=new Map();for(const p of ['',...availableProducts]){const b=create('button');b.type='button';b.append(create('span',p||'All products'),create('span',p?rows.filter(x=>x.product===p).length:rows.length));b.addEventListener('click',()=>{selectProduct(p);render()});tabs.set(p,b);el('products').append(b)}
 const ticks=months.map(([name,start,end])=>{const b=create('button',name);b.type='button';b.setAttribute('aria-label',name+' 2026');b.addEventListener('click',()=>setDates(start,end,false));el('months').append(b);return b});
 function setDates(a,b,u){from.value=a;to.value=b;undated.checked=u;render()}
 function render(){el('democount').textContent=rows.filter(playable).length;const terms=norm(search.value).split(' ').filter(Boolean), a=from.value||first,b=to.value||last;
@@ -119,7 +131,7 @@ function grouping(items, withVideo){
 }
 grouping(demos,true); grouping(others,false);
 }
-search.addEventListener('input',render);from.addEventListener('change',()=>{if(from.value&&to.value&&from.value>to.value)to.value=from.value;undated.checked=false;render()});to.addEventListener('change',()=>{if(from.value&&to.value&&to.value<from.value)from.value=to.value;undated.checked=false;render()});undated.addEventListener('change',render);el('all-dates').addEventListener('click',()=>setDates(first,last,true));el('reset').addEventListener('click',()=>{search.value='';current='';setDates(first,last,true);search.focus()});render();
+search.addEventListener('input',render);from.addEventListener('change',()=>{if(from.value&&to.value&&from.value>to.value)to.value=from.value;undated.checked=false;render()});to.addEventListener('change',()=>{if(from.value&&to.value&&to.value<from.value)from.value=to.value;undated.checked=false;render()});undated.addEventListener('change',render);el('all-dates').addEventListener('click',()=>setDates(first,last,true));el('reset').addEventListener('click',()=>{search.value='';selectProduct('');setDates(first,last,true);search.focus()});render();
 if (/^#feature-[a-f0-9]{32}$/.test(location.hash)) {
   const targetCard = el(location.hash.slice(1));
   if (targetCard) targetCard.scrollIntoView({block: 'start'});

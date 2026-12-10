@@ -445,6 +445,7 @@ STATIC_REPORT_NAV_ITEMS: list[dict[str, object]] = [
     {"page_key": "team_worklog_hours", "title": "Team Worklog Hours", "href": "/team_worklog_hours_report.html", "icon": "calendar_month", "file": "team_worklog_hours_report.html", "default_nav_order": 56, "page_type": "report"},
     {"page_key": "rlt_leave_report", "title": "RLT Leave Report", "href": "/rlt_leave_report.html", "icon": "beach_access", "file": "rlt_leave_report.html", "default_nav_order": 60, "page_type": "report"},
     {"page_key": "leaves_planned_calendar", "title": "Leaves Planned Calendar", "href": "/leaves_planned_calendar.html", "icon": "calendar_month", "file": "leaves_planned_calendar.html", "default_nav_order": 70, "page_type": "report"},
+    {"page_key": "product_release_showcase", "title": "Product Releases", "href": "/product-releases", "icon": "play_circle", "path": "/product-releases", "default_nav_order": 82, "page_type": "report"},
     {"page_key": "rnd_release_review", "title": "R&D Release Review", "href": "/release-review", "icon": "play_circle", "path": "/release-review", "default_nav_order": 81, "page_type": "report"},
     {"page_key": "rnd_data_story", "title": "RnD Data Story", "href": "/rnd_data_story.html", "icon": "auto_stories", "file": "rnd_data_story.html", "default_nav_order": 80, "page_type": "report"},
     {"page_key": "planned_rmis_report", "title": "Planned RMIs", "href": "/planned_rmis_report.html", "icon": "assignment_turned_in", "file": "planned_rmis_report.html", "default_nav_order": 90, "page_type": "report"},

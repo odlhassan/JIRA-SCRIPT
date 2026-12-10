@@ -134,6 +134,27 @@ async function testManager(browser, {url, sid, video}) {
   await context.close();
 }
 
+async function testProductReleases(browser, {url, sid}) {
+  const page = await browser.newPage();
+  try {
+    await page.context().addCookies([{ name: 'epr_jira_session', value: sid, url }]);
+    await page.goto(url + '/product-releases/omniconnect');
+    await expect(page).toHaveTitle('Product Releases');
+    await expect(page.locator('#inventory-title')).toHaveText('OmniConnect');
+    await expect(page.locator('#results article')).toHaveCount(2);
+    await page.getByRole('button', { name: /OmniDocs/ }).click();
+    await expect(page).toHaveURL(url + '/product-releases/omnidocs');
+    await expect(page.locator('#results article')).toHaveCount(1);
+    await page.reload();
+    await expect(page.locator('#inventory-title')).toHaveText('OmniDocs');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page).toHaveURL(url + '/product-releases');
+    await expect(page.locator('#results article')).toHaveCount(4);
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   const root = await mkdtemp(path.join(tmpdir(), 'epr-release-manager-'));
   const server = spawn(process.env.EPR_TEST_PYTHON || 'python', [
@@ -148,8 +169,10 @@ async function main() {
       closed.then(code => { throw new Error('Release Review fixture exited with code ' + code); }),
     ]);
     browser = await chromium.launch({ channel: 'msedge' });
-    await testManager(browser, JSON.parse(line));
-    console.log('Desktop and mobile Release Review manager workflows passed.');
+    const fixture = JSON.parse(line);
+    await testProductReleases(browser, fixture);
+    await testManager(browser, fixture);
+    console.log('Product Releases deep links and desktop and mobile Release Review manager workflows passed.');
   } finally {
     try {
       await browser?.close();

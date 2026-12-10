@@ -12,7 +12,7 @@ from threading import RLock
 import time
 from uuid import uuid4
 
-from flask import Response, abort, g, jsonify, request, send_file
+from flask import Response, abort, g, jsonify, render_template_string, request, send_file
 from werkzeug.http import parse_range_header
 
 from jira_oauth import save_private
@@ -20,6 +20,7 @@ from release_review_sharepoint import SharePointMedia, SharePointMediaError
 
 ASSETS = Path(__file__).with_name("release_review")
 PRODUCTS = ("OmniConnect", "Fintech Fuel", "Digital Log", "OmniChat", "OmniDocs")
+PRODUCT_BY_SLUG = {product.lower().replace(" ", "-"): product for product in PRODUCTS}
 CHUNK_BYTES = 4 * 1024 * 1024
 UPLOAD_TTL = 86400
 ASSET_FILES = {"review.css", "review.js", "manage.js"}
@@ -220,9 +221,19 @@ def register_release_review(app, default_directory):
             abort(404)
         return feature, feature["video"]
 
+    viewer_template = (ASSETS / "index.html").read_text(encoding="utf-8")
+
     @app.get("/release-review")
     def release_review_page():
-        return send_file(ASSETS / "index.html")
+        return render_template_string(viewer_template, title="R&D Release Review")
+
+    @app.get("/product-releases")
+    @app.get("/product-releases/<product_slug>")
+    def product_releases_page(product_slug=None):
+        if product_slug is not None and product_slug not in PRODUCT_BY_SLUG:
+            abort(404)
+        return render_template_string(viewer_template, title="Product Releases",
+                                      product=PRODUCT_BY_SLUG.get(product_slug), product_releases=True)
 
     @app.get("/release-review/manage")
     def release_review_manager():
