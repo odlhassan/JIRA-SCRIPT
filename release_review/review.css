@@ -97,7 +97,11 @@ h1{font-size:clamp(2.55rem,5.65vw,5.7rem);line-height:.98;font-weight:700;letter
 .feature-card .card-date{margin:0;font-size:.875rem;color:#2248a8;font-weight:650;font-variant-numeric:tabular-nums}
 .feature-card .feature-card-title{margin:0;color:#192634;font-size:clamp(1.05rem,1.28vw,1.26rem);line-height:1.25;letter-spacing:-.018em}
 .feature-card .feature-card-copy{margin:0;color:#43525f;font-size:1rem;line-height:1.48}
-.feature-card .video-action{margin-top:auto;align-self:flex-start}
+.feature-card .video-action{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;width:100%;margin-top:auto}
+.video-copy{padding:.38rem .65rem;border:1px solid #b9cbe1;border-radius:7px;background:#f4f8ff;color:#214789;font:inherit;font-size:.875rem;cursor:pointer}
+.video-copy:hover{background:#e8f0fc}
+.video-copy-feedback{color:var(--muted);font-size:.82rem}
+.video-copy-url{width:100%;min-width:0;padding:.4rem;border:1px solid #b9cbe1;border-radius:6px;font:inherit;font-size:.85rem}
 .feature-card .feature-card-copy:has(+ .video-action){margin-bottom:.3rem}
 @media(max-width:1150px){.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.feature-grid{grid-template-columns:1fr}.preview>span{display:none}}

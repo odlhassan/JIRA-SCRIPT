@@ -64,6 +64,32 @@ function featureCard(x, date, titleTag) {
        card.insertBefore(create('p', 'This video could not load. Reload to try again.', 'video-status'), body);
      }
    });
+   const actions = create('div', undefined, 'video-action');
+   const copy = create('button', 'Copy video link', 'video-copy');
+   copy.type = 'button';
+   const feedback = create('span', undefined, 'video-copy-feedback');
+   feedback.setAttribute('role', 'status');
+   const link = create('input', undefined, 'video-copy-url');
+   link.type = 'url';
+   link.readOnly = true;
+   link.hidden = true;
+   link.setAttribute('aria-label', 'Direct video URL');
+   copy.addEventListener('click', async () => {
+     feedback.textContent = '';
+     try {
+       await navigator.clipboard.writeText(video.src);
+       link.hidden = true;
+       feedback.textContent = 'Video link copied.';
+     } catch {
+       link.value = video.src;
+       link.hidden = false;
+       link.focus();
+       link.select();
+       feedback.textContent = 'Copy the selected video URL.';
+     }
+   });
+   actions.append(copy, feedback, link);
+   body.append(actions);
    card.append(video);
   }
   card.append(body);

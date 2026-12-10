@@ -92,9 +92,28 @@ async function testManager(browser, {url, sid, video}) {
   }));
   const datedViewer = await context.newPage();
   try {
+    await datedViewer.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {writeText: async value => {
+          if (window.rejectVideoCopy) throw new Error('Clipboard blocked');
+          window.copiedVideoUrl = value;
+        }},
+      });
+    });
     await datedViewer.goto(url + '/product-releases/omnichat/2026-12-10');
     const datedVideo = datedViewer.getByLabel('Mobile release draft video');
     await expect(datedVideo).toBeVisible();
+    const directVideoUrl = await datedVideo.evaluate(video => video.src);
+    const copyVideo = datedViewer.getByRole('button', {name: 'Copy video link', exact: true});
+    await copyVideo.click();
+    await expect(datedViewer.getByText('Video link copied.')).toBeVisible();
+    assert.equal(await datedViewer.evaluate(() => window.copiedVideoUrl), directVideoUrl);
+    await datedViewer.evaluate(() => { window.rejectVideoCopy = true; });
+    await copyVideo.click();
+    const manualCopy = datedViewer.getByLabel('Direct video URL');
+    await expect(manualCopy).toBeFocused();
+    await expect(manualCopy).toHaveValue(directVideoUrl);
+    assert.ok(await manualCopy.evaluate(input => input.selectionStart === 0 && input.selectionEnd === input.value.length));
     assert.ok(await datedVideo.evaluate(async video => {
       video.muted = true;
       await video.play();
