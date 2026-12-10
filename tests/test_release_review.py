@@ -101,8 +101,34 @@ class ReleaseReviewTests(unittest.TestCase):
                 self.assertIn(f"<title>{title}</title>", response.get_data(as_text=True))
                 if product is not None:
                     self.assertIn(f'data-product="{product}"', response.get_data(as_text=True))
+                    self.assertNotIn(b'EPR home', response.data)
+                else:
+                    self.assertIn(b'EPR home', response.data)
         self.assertEqual(self.client.get("/product-releases/unknown").status_code, 404)
         self.assertEqual(self.client.get(ADMIN).status_code, 401)
+
+    def test_interactive_charts_date_backfill_preserves_the_recording_and_admin_edits(self):
+        feature_id = "5fc33ecd38694f568a27bee72aeaf096"
+        asset_id = "a" * 32
+        path = self.root / "data" / "inventory.json"
+        path.write_text(json.dumps({"overview": None, "features": {feature_id: {
+            "id": feature_id, "title": "Interactive Charts", "brief": "Existing demo.",
+            "product": "OmniChat", "visibility": "public", "sort": 10, "revision": 3,
+            "recorded_date_ranges": [], "video": {"id": asset_id},
+        }}}), encoding="utf8")
+
+        dated_path = "/product-releases/omnichat/2026-12-10"
+        self.assertEqual(self.client.get(dated_path).status_code, 200)
+        row = self.client.get(API).json["features"][0]
+        self.assertEqual(row["release_date"], "2026-12-10")
+        self.assertEqual(row["video_url"], f"{API}/media/{feature_id}/{asset_id}")
+        self.login()
+        stored = next(row for row in self.client.get(ADMIN).json["features"] if row["id"] == feature_id)
+        self.assertEqual(stored["revision"], 4)
+        self.assertEqual(stored["visibility"], "public")
+        self.assertEqual(self.client.put(ADMIN + "/features/" + feature_id,
+                                         json=dict(stored, release_date=""), headers=ORIGIN).status_code, 200)
+        self.assertEqual(self.client.get(dated_path).status_code, 404)
 
     def test_dated_release_follows_the_feature_release_date_and_visibility(self):
         dated_path = "/product-releases/omnichat/2026-12-10"

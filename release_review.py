@@ -181,8 +181,19 @@ def register_release_review(app, default_directory):
                                          bytes=asset["bytes"], sha256=asset["sha256"])
                 imports.append(key)
                 added = True
-        if added:
+        # The confirmed OmniChat launch predated the release_date field.
+        charts = state["features"].get("5fc33ecd38694f568a27bee72aeaf096")
+        backfill_charts_date = (
+            charts is not None and charts["product"] == "OmniChat"
+            and charts["title"] == "Interactive Charts" and "release_date" not in charts
+        )
+        if backfill_charts_date:
+            charts["release_date"] = "2026-12-10"
+            charts["revision"] += 1
+        if added or backfill_charts_date:
             save(state)
+        if backfill_charts_date:
+            audit(None, "release_date_backfilled", feature_id=charts["id"], release_date=charts["release_date"])
         return state
 
     def is_internal_viewer():

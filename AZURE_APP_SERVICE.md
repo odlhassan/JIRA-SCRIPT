@@ -401,4 +401,4 @@ Compress-Archive -Path deploy/product_releases_gateway/gateway.py,deploy/product
 az webapp deploy --resource-group $eprResourceGroup --name releasenotes --src-path $releaseGatewayZip --type zip
 ```
 
-In the EPR manager, confirm the Release date on the existing Public feature before sharing a dated link. In a signed-out browser, open `https://releasenotes.azurewebsites.net/omnichat` and confirm that the release date is listed with its video. Open the date link and verify the URL, the release's feature list, and video playback and seeking. The management and overview endpoints return 404 on the gateway. Viewers can follow **EPR home** to sign in on EPR for internal features.
+In the EPR manager, confirm the Release date on the existing Public feature before sharing a dated link. In a signed-out browser, open `https://releasenotes.azurewebsites.net/omnichat` and confirm that the release date is listed with its video. Open the date link and verify the URL, the release's feature list, and video playback and seeking. The management and overview endpoints return 404 on the gateway. Internal viewers and managers sign in on the main EPR site.
