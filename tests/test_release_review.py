@@ -104,6 +104,34 @@ class ReleaseReviewTests(unittest.TestCase):
         self.assertEqual(self.client.get("/product-releases/unknown").status_code, 404)
         self.assertEqual(self.client.get(ADMIN).status_code, 401)
 
+    def test_dated_release_follows_the_feature_release_date_and_visibility(self):
+        dated_path = "/product-releases/omnichat/2026-12-10"
+        self.login()
+        row = next(row for row in self.client.get(ADMIN).json["features"] if row["product"] == "OmniChat")
+        url = ADMIN + "/features/" + row["id"]
+        self.assertIsNone(row["release_date"])
+        self.assertEqual(self.client.get(dated_path).status_code, 404)
+        self.assertEqual(self.client.put(url, json=dict(row, release_date="2026-02-30"), headers=ORIGIN).status_code, 400)
+        saved = self.client.put(url, json=dict(row, release_date="2026-12-10"), headers=ORIGIN).json
+        self.assertEqual(saved["release_date"], "2026-12-10")
+        with self.client.get(dated_path) as page:
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(b'data-release-date="2026-12-10"', page.data)
+        self.assertEqual(self.client.get("/product-releases/omniconnect/2026-12-10").status_code, 404)
+        self.client.delete_cookie("epr_jira_session")
+        self.assertEqual(self.client.get(dated_path).status_code, 404)
+
+        self.login()
+        saved.pop("release_date")  # Older clients update other fields without sending the release date.
+        published = self.client.put(url, json=dict(saved, visibility="public"), headers=ORIGIN).json
+        self.assertEqual(published["release_date"], "2026-12-10")
+        self.client.delete_cookie("epr_jira_session")
+        self.assertEqual(self.client.get(dated_path).status_code, 200)
+        self.assertEqual(self.client.get(API).json["features"][0]["release_date"], "2026-12-10")
+        self.login()
+        self.assertEqual(self.client.put(url, json=dict(published, release_date=""), headers=ORIGIN).status_code, 200)
+        self.assertEqual(self.client.get(dated_path).status_code, 404)
+
     def test_anonymous_inventory_and_ranges_only_for_explicitly_public_asset(self):
         self.login()
         admin = self.client.get(ADMIN).json["features"]

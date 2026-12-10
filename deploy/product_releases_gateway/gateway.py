@@ -61,10 +61,16 @@ def create_app(origin=EPR_ORIGIN):
         return forward(request.path)
 
     @app.get("/<slug>")
-    def product_page(slug):
+    @app.get("/<slug>/<release_date>")
+    def product_page(slug, release_date=None):
         if not re.fullmatch(r"[a-z0-9-]+", slug):
             abort(404)
-        return forward("/product-releases/" + slug)
+        path = "/product-releases/" + slug
+        if release_date is not None:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", release_date):
+                abort(404)
+            path += "/" + release_date
+        return forward(path)
 
     return app
 

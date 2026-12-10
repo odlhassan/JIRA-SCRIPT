@@ -51,6 +51,8 @@ async function testManager(browser, {url, sid, video}) {
   await expect(editor.getByRole('button', { name: 'Video', exact: true })).toBeHidden();
   await editor.getByLabel('Title', { exact: true }).fill('Mobile release draft');
   await editor.getByLabel('Brief', { exact: true }).fill('Check if the demo can be published.');
+  await editor.getByLabel('Release date', { exact: true }).fill('2026-12-10');
+  await editor.locator('select[name="product"]').selectOption('OmniChat');
   await editor.getByLabel('Reported dates').fill('2026-10-09 to 2026-10-07');
   const save = editor.getByRole('button', { name: 'Save feature' });
   await save.click();
@@ -59,6 +61,7 @@ async function testManager(browser, {url, sid, video}) {
   await editor.getByLabel('Reported dates').fill('2026-10-07 to 2026-10-09');
   await save.click();
   await expect(title).toHaveText('Mobile release draft');
+  await expect(editor.getByLabel('Release date', { exact: true })).toHaveValue('2026-12-10');
   await expect(editor.getByText('Feature saved.')).toBeVisible();
   await expect(page.locator('#total-count')).toHaveText('5');
   await page.locator('#visibility-filter').selectOption('draft');
@@ -87,6 +90,20 @@ async function testManager(browser, {url, sid, video}) {
     video.pause();
     return video.duration > 0;
   }));
+  const datedViewer = await context.newPage();
+  try {
+    await datedViewer.goto(url + '/product-releases/omnichat/2026-12-10');
+    const datedVideo = datedViewer.getByLabel('Mobile release draft video');
+    await expect(datedVideo).toBeVisible();
+    assert.ok(await datedVideo.evaluate(async video => {
+      video.muted = true;
+      await video.play();
+      video.pause();
+      return video.duration > 0;
+    }));
+  } finally {
+    await datedViewer.close();
+  }
   await page.locator('#video-filter').selectOption('with');
   await expect(page.locator('#result-count')).toHaveText('1 of 5 features');
   await expect(page.locator('#attached-count')).toHaveText('1');
@@ -142,14 +159,22 @@ async function testProductReleases(browser, {url, sid}) {
     await expect(page).toHaveTitle('Product Releases');
     await expect(page.locator('#inventory-title')).toHaveText('OmniConnect');
     await expect(page.locator('#results article')).toHaveCount(2);
-    await page.getByRole('button', { name: /OmniDocs/ }).click();
+    const datedLinks = page.locator('#results').getByRole('link');
+    await expect(datedLinks).toHaveText(['10 December 2026', '15 November 2026']);
+    await datedLinks.first().click();
+    await expect(page).toHaveURL(url + '/product-releases/omniconnect/2026-12-10');
+    await expect(page.locator('#results article')).toHaveCount(1);
+    await expect(page.locator('#results article')).toContainText('Edge Device Status');
+    await page.getByRole('link', { name: 'All OmniConnect releases' }).click();
+    await expect(page.locator('#results article')).toHaveCount(2);
+    await page.getByRole('link', { name: /OmniDocs/ }).click();
     await expect(page).toHaveURL(url + '/product-releases/omnidocs');
     await expect(page.locator('#results article')).toHaveCount(1);
     await page.reload();
     await expect(page.locator('#inventory-title')).toHaveText('OmniDocs');
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(page).toHaveURL(url + '/product-releases');
-    await expect(page.locator('#results article')).toHaveCount(4);
+    await expect(page).toHaveURL(url + '/product-releases/omnidocs');
+    await expect(page.locator('#results article')).toHaveCount(1);
   } finally {
     await page.close();
   }

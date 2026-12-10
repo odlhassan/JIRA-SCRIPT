@@ -382,9 +382,9 @@ Before promoting the [R&D Release Review](RD_RELEASE_REVIEW.md) to production, v
 
 ### Product Releases hostname
 
-The main EPR deployment serves `/product-releases` and `/product-releases/<product>` from the shared Release Review module. Deploy that change before setting up the optional `releasenotes.azurewebsites.net` app.
+The main EPR deployment serves `/product-releases`, `/product-releases/<product>`, and `/product-releases/<product>/YYYY-MM-DD` from the shared Release Review module. Deploy that change before setting up the optional `releasenotes.azurewebsites.net` app.
 
-The second app runs only the gateway in `deploy/product_releases_gateway/`. It maps `/<product>` to EPR's product route and forwards the public viewer assets, catalog and approved feature-video range requests. It forwards no session cookies or authorization and follows no upstream redirects. EPR checks publication on each media read. Keep the EPR inventory, Azure or SharePoint credentials, and management routes on the primary app.
+The second app runs only the gateway in `deploy/product_releases_gateway/`. It maps `/<product>` and `/<product>/YYYY-MM-DD` to their EPR routes and forwards the public viewer assets, catalog and approved feature-video range requests. It forwards no session cookies or authorization and follows no upstream redirects. EPR checks publication on each media read. Keep the EPR inventory, Azure or SharePoint credentials, and management routes on the primary app.
 
 In an authenticated Azure CLI session, look up EPR's resource group and dedicated Linux App Service plan. Check current CPU, memory, and instance scaling in Azure before sharing the plan, since the gateway shares compute and relays video traffic. Create the new app on that existing plan only after Azure confirms the name `releasenotes` and the plan has capacity. The exact hostname requires the original global hostname format. Azure portal creation can assign a hashed hostname by default. Inspect the hostname that Azure returns before deploying the gateway.
 
@@ -401,4 +401,4 @@ Compress-Archive -Path deploy/product_releases_gateway/gateway.py,deploy/product
 az webapp deploy --resource-group $eprResourceGroup --name releasenotes --src-path $releaseGatewayZip --type zip
 ```
 
-Open `https://releasenotes.azurewebsites.net/omniconnect` in a signed-out browser. Confirm the Product Releases heading, OmniConnect selection and URL. Check that a deliberately public feature video plays and seeks, and that the management and overview endpoints return 404 on the gateway. Viewers can follow **EPR home** to sign in on EPR for internal features.
+In the EPR manager, confirm the Release date on the existing Public feature before sharing a dated link. In a signed-out browser, open `https://releasenotes.azurewebsites.net/omnichat` and confirm that the release date is listed with its video. Open the date link and verify the URL, the release's feature list, and video playback and seeking. The management and overview endpoints return 404 on the gateway. Viewers can follow **EPR home** to sign in on EPR for internal features.

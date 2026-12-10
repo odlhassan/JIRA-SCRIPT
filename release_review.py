@@ -77,6 +77,13 @@ def feature_fields(body):
         if parsed != item or parsed[0] > parsed[-1]:
             raise ValueError("Use ISO dates in ascending order.")
         dates.append(parsed)
+    if "release_date" in body:
+        release_date = body["release_date"]
+        if release_date not in (None, "") and (
+            not isinstance(release_date, str) or date.fromisoformat(release_date).isoformat() != release_date
+        ):
+            raise ValueError("Use a release date in YYYY-MM-DD format.")
+        result["release_date"] = release_date or None
     return dict(result, product=product, visibility=visibility, sort=order, recorded_date_ranges=dates)
 
 
@@ -199,6 +206,7 @@ def register_release_review(app, default_directory):
     def viewer_feature(feature, management=False):
         keys = ("id", "product", "title", "brief", "recorded_date_ranges")
         result = {key: feature[key] for key in keys}
+        result["release_date"] = feature.get("release_date")
         video = feature["video"]
         if video:
             prefix = "/api/release-review/manage/media" if management else "/api/release-review/media"
@@ -229,11 +237,25 @@ def register_release_review(app, default_directory):
 
     @app.get("/product-releases")
     @app.get("/product-releases/<product_slug>")
-    def product_releases_page(product_slug=None):
+    @app.get("/product-releases/<product_slug>/<release_date>")
+    def product_releases_page(product_slug=None, release_date=None):
         if product_slug is not None and product_slug not in PRODUCT_BY_SLUG:
             abort(404)
-        return render_template_string(viewer_template, title="Product Releases",
-                                      product=PRODUCT_BY_SLUG.get(product_slug), product_releases=True)
+        product = PRODUCT_BY_SLUG.get(product_slug)
+        if release_date is not None:
+            try:
+                if date.fromisoformat(release_date).isoformat() != release_date:
+                    abort(404)
+            except ValueError:
+                abort(404)
+            with lock:
+                if not any(
+                    row["product"] == product and row.get("release_date") == release_date
+                    for row in visible_features(inventory(), is_internal_viewer())
+                ):
+                    abort(404)
+        return render_template_string(viewer_template, title="Product Releases", product=product,
+                                      product_releases=True, release_date=release_date)
 
     @app.get("/release-review/manage")
     def release_review_manager():
@@ -254,6 +276,10 @@ def register_release_review(app, default_directory):
             abort(404)
         return send_file(ASSETS / name)
 
+    def visible_features(state, internal):
+        scopes = ("published", "public") if internal else ("public",)
+        return [row for row in sorted_features(state) if row["visibility"] in scopes]
+
     @app.get("/api/release-review")
     def release_review_inventory():
         internal = is_internal_viewer()
@@ -263,8 +289,7 @@ def register_release_review(app, default_directory):
             overview_url = f"/api/release-review/media/overview/{overview['id']}" if overview else None
             if internal and not overview_url and local_preview and (managed_local_file("overview") or (Path(preview_dir) / "achievements.mp4").is_file()):
                 overview_url = "/api/release-review/media/local-overview"
-            scopes = ("published", "public") if internal else ("public",)
-            rows = [f for f in sorted_features(state) if f["visibility"] in scopes]
+            rows = visible_features(state, internal)
             products = PRODUCTS if internal else [p for p in PRODUCTS if any(f["product"] == p for f in rows)]
             return jsonify(products=products, overview_url=overview_url, public_view=not internal,
                            can_manage=bool(getattr(g, "epr_user", {}).get("is_superadmin")),

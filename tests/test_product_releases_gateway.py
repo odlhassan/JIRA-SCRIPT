@@ -24,6 +24,15 @@ class ProductReleasesGatewayTests(TestCase):
         upstream.return_value.close.assert_called_once()
 
     @patch("deploy.product_releases_gateway.gateway.requests.request")
+    def test_forwards_product_date_and_rejects_other_two_segment_paths(self, upstream):
+        upstream.return_value = self.response(200, b"OmniChat release")
+        with self.client.get("/omnichat/2026-12-10") as response:
+            self.assertEqual(response.data, b"OmniChat release")
+        self.assertEqual(upstream.call_args.args[1], EPR_ORIGIN + "/product-releases/omnichat/2026-12-10")
+        self.assertEqual(self.client.get("/omnichat/latest").status_code, 404)
+        upstream.assert_called_once()
+
+    @patch("deploy.product_releases_gateway.gateway.requests.request")
     def test_streams_range_and_supports_head(self, upstream):
         result = self.response(206, b"demo")
         result.headers.update({"Content-Range": "bytes 3-6/10", "Content-Length": "4",

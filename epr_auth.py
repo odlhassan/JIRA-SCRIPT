@@ -186,7 +186,7 @@ def register_epr_auth(app, oauth_directory: Path, report_files):
         return path in {
             '/release-review', '/product-releases', '/api/release-review',
             '/release-review-assets/review.css', '/release-review-assets/review.js',
-        } or bool(re.fullmatch(r'/product-releases/[a-z0-9-]+|/api/release-review/media/[a-f0-9]{32}/[a-f0-9]{32}', path))
+        } or bool(re.fullmatch(r'/product-releases/[a-z0-9-]+(?:/\d{4}-\d{2}-\d{2})?|/api/release-review/media/[a-f0-9]{32}/[a-f0-9]{32}', path))
 
     @app.before_request
     def protect_epr():

@@ -1,6 +1,7 @@
 (async () => {
 'use strict';
 const el = id => document.getElementById(id);
+const productReleases = document.body.dataset.productReleases === 'true';
 const film = el('overview-video');
 const filmStatus = el('film-status');
 film.addEventListener('error', () => {
@@ -19,7 +20,7 @@ try {
 const rows = data.features.map(row => ({...row, name: row.title, dates: row.recorded_date_ranges}));
 const products = data.products;
 el('manage-review').hidden = !data.can_manage;
-if (!data.public_view) {
+if (!data.public_view && !productReleases) {
   el('achievements').hidden = false;
   if (data.overview_url) {
     film.poster = '/release-review-assets/poster.jpg';
@@ -32,7 +33,7 @@ if (!data.public_view) {
 } else {
   el('achievements').style.display = 'none';
   const intro = document.querySelector('.hero-intro');
-  if (intro) intro.replaceChildren(Object.assign(document.createElement('p'), {
+  if (intro && !productReleases) intro.replaceChildren(Object.assign(document.createElement('p'), {
     textContent: 'Explore the latest feature demos from Octopus Digital.'
   }));
 }
@@ -42,8 +43,116 @@ const pauseOtherVideos = event => {
   });
 };
 film.addEventListener('play', pauseOtherVideos);
-const productReleases = document.body.dataset.productReleases === 'true';
-const routePrefix = location.pathname.startsWith('/product-releases') ? '/product-releases' : '';
+const create=(tag,txt,cl)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cl)e.className=cl;return e};
+const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim();
+function featureCard(x, date, titleTag) {
+  const withVideo = Boolean(x.video_url);
+  const card=create('article',undefined,'feature-card'+(withVideo?' demo-card':''));
+  card.id = 'feature-' + x.id;
+  const body=create('div',undefined,'feature-card-body');
+  const title=create(titleTag,x.name,'feature-card-title');
+  if(date)body.append(create('p',date,'card-date'));
+  body.append(title,create('p',x.brief,'feature-card-copy'));
+  if(withVideo){
+   const video=create('video');
+   video.controls=true; video.playsInline=true; video.preload='none';
+   video.src = x.video_url;
+   video.setAttribute('aria-label', x.name + ' video');
+   video.addEventListener('play', pauseOtherVideos);
+   video.addEventListener('error', () => {
+     if (!card.querySelector('.video-status')) {
+       card.insertBefore(create('p', 'This video could not load. Reload to try again.', 'video-status'), body);
+     }
+   });
+   card.append(video);
+  }
+  card.append(body);
+  return card;
+}
+
+if (productReleases) {
+  renderProductReleases();
+  return;
+}
+
+function renderProductReleases() {
+  const product = document.body.dataset.product;
+  const date = document.body.dataset.releaseDate;
+  const prefix = location.pathname.startsWith('/product-releases') ? '/product-releases' : '';
+  const slug = name => name.toLowerCase().replaceAll(' ', '-');
+  const productPath = name => name ? prefix + '/' + slug(name) : prefix || '/';
+  const dateFormat = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+  });
+  const formatDate = value => dateFormat.format(new Date(value + 'T00:00:00Z'));
+  const datedRows = rows.filter(row => row.release_date);
+  const selected = datedRows.filter(row => (!product || row.product === product) && (!date || row.release_date === date));
+  const available = new Set(products);
+  if (product) available.add(product);
+  for (const name of ['', ...available]) {
+    const link = create('a', undefined, 'release-product-link');
+    link.href = productPath(name);
+    if (name === product) link.setAttribute('aria-current', date ? 'location' : 'page');
+    const count = datedRows.filter(row => !name || row.product === name).length;
+    link.append(create('span', name || 'All products'), create('span', count));
+    el('products').append(link);
+  }
+  el('total').textContent = selected.length;
+  el('democount').textContent = selected.filter(row => row.video_url).length;
+  el('product-count').textContent = new Set(selected.map(row => row.product)).size;
+  el('inventory-title').textContent = date ? product + ' · ' + formatDate(date) : product || 'All products';
+  if (date) {
+    const back = create('a', 'All ' + product + ' releases', 'release-back');
+    back.href = productPath(product);
+    el('inventory-title').before(back);
+  }
+  const search = el('search');
+  const result = el('results');
+  function renderReleases() {
+    const tokens = norm(search.value).split(' ').filter(Boolean);
+    const groups = new Map();
+    const matches = selected.filter(row => tokens.every(token =>
+      norm(row.title + ' ' + row.product + ' ' + row.brief + ' ' + row.release_date).includes(token)
+    ));
+    for (const row of matches) {
+      const key = row.release_date + '/' + row.product;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    el('summary').textContent = matches.length + ' of ' + selected.length + ' features';
+    result.replaceChildren();
+    if (!matches.length) {
+      result.append(create('p', search.value ? 'No releases match this search.' : 'No dated releases are available.', 'empty'));
+      return;
+    }
+    for (const [, items] of [...groups].sort(([a], [b]) => b.localeCompare(a))) {
+      const release = items[0];
+      const section = create('section', undefined, 'showcase-product dated-release');
+      if (!date) {
+        const heading = create('h3', undefined, 'group-title');
+        const link = create('a', (product ? '' : release.product + ' · ') + formatDate(release.release_date));
+        link.href = productPath(release.product) + '/' + release.release_date;
+        heading.append(link);
+        section.append(heading);
+      }
+      const grid = create('div', undefined, 'feature-grid');
+      grid.append(...items.map(row => featureCard(row, '', date ? 'h3' : 'h4')));
+      section.append(grid);
+      result.append(section);
+    }
+  }
+  search.addEventListener('input', renderReleases);
+  el('reset').addEventListener('click', () => {
+    search.value = '';
+    renderReleases();
+    search.focus();
+  });
+  renderReleases();
+  if (/^#feature-[a-f0-9]{32}$/.test(location.hash)) {
+    el(location.hash.slice(1))?.scrollIntoView({block: 'start'});
+  }
+}
+
 let current = document.body.dataset.product || '';
 const search=el('search'), from=el('from'), to=el('to'), undated=el('undated');
 const recorded = rows.flatMap(row => row.dates.flat());
@@ -52,8 +161,6 @@ const last = recorded.reduce((latest, value) => value > latest ? value : latest,
 from.min = from.value = first;
 to.max = to.value = last;
 const months=[['Sep','2026-09-01','2026-09-30'],['Oct','2026-10-01','2026-10-31'],['Nov','2026-11-01','2026-11-30'],['Dec','2026-12-01',last < '2026-12-31' ? last : '2026-12-31']];
-const create=(tag,txt,cl)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cl)e.className=cl;return e};
-const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim();
 const fmt=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
 const format=d=>fmt.format(new Date(d+'T00:00:00Z'));
 el('total').textContent=rows.length;
@@ -61,10 +168,6 @@ const playable = row => Boolean(row.video_url);
 el('product-count').textContent = new Set(rows.map(row => row.product)).size;
 function selectProduct(product) {
   current = product;
-  if (productReleases) {
-    const slug = product.toLowerCase().replaceAll(' ', '-');
-    history.replaceState(null, '', (routePrefix + (slug ? '/' + slug : '')) || '/');
-  }
 }
 const availableProducts = new Set(products);
 if (current) availableProducts.add(current);
@@ -102,27 +205,7 @@ function grouping(items, withVideo){
   section.append(heading);
   const grid=create('div',undefined,'feature-grid');
   for(const x of group){
-   const card=create('article',undefined,'feature-card'+(withVideo?' demo-card':''));
-   card.id = 'feature-' + x.id;
-   const body=create('div',undefined,'feature-card-body');
-   const title=create('h5',x.name,'feature-card-title');
-   const date=dateLabel(x);
-   if(date)body.append(create('p',date,'card-date'));
-   body.append(title,create('p',x.brief,'feature-card-copy'));
-   if(withVideo){
-    const video=create('video');
-    video.controls=true; video.playsInline=true; video.preload='none';
-    video.src = x.video_url;
-    video.setAttribute('aria-label', x.name + ' video');
-    video.addEventListener('play', pauseOtherVideos);
-    video.addEventListener('error', () => {
-      if (!card.querySelector('.video-status')) {
-        card.insertBefore(create('p', 'This video could not load. Reload to try again.', 'video-status'), body);
-      }
-    });
-    card.append(video);
-   }
-   card.append(body);grid.append(card);
+   grid.append(featureCard(x, dateLabel(x), 'h5'));
   }
   section.append(grid);
   block.append(section);

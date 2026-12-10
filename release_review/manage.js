@@ -193,6 +193,7 @@
       fields.title.value = row?.title || '';
       fields.product.value = row?.product || filters[0].value || inventory.products[0];
       fields.brief.value = row?.brief || '';
+      fields.release_date.value = row?.release_date || '';
       fields.dates.value = (row?.recorded_date_ranges || []).map(range => range.join(' to ')).join('\n');
       fields.sort.value = row?.sort ?? 1000;
       fields.visibility.value = row?.visibility || 'draft';
