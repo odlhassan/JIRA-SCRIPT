@@ -6,116 +6,147 @@
   /><meta name="robots" content="noindex,nofollow" /><title>R&amp;D Release Review</title>
   <link rel="stylesheet" href="/release-review-assets/board.css" />
   <script defer src="/release-review-assets/board.js"></script>
-  <header>
-    <nav class="wrap">
-      <div class="brand"><img class="brand-logo" src="/release-review-assets/logo-octopus-digital.png" alt="Octopus Digital" width="160" height="35"></div>
-      <div class="tabs">
-        <button id="home" class="on">Overview</button
-        ><button id="all">History</button>
-      </div>
-      <a class="link" hidden id="manage-review" href="/release-review/manage"
-        >Manage features</a
-      ><button class="outline" id="present">
-        <i class="screen"></i>Present
-      </button>
-    </nav>
-  </header>
-  <main class="wrap">
-    <section id="overview">
-      <div class="hero">
-        <canvas aria-hidden="true"></canvas>
-        <div class="intro">
-          <div class="eyebrow">IPP meeting briefing</div>
-          <h1 id="meeting-title"></h1>
-          <p>R&amp;D product delivery</p>
-          <div class="stats">
-            <div><b id="total"></b>Features reviewed</div>
-            <div><b id="demos"></b>Video demos</div>
-            <div><b id="products"></b>Products</div>
+  <body>
+    <main>
+      <div id="briefing">
+        <nav class="wrap" aria-label="Release review">
+          <img
+            class="brand brand-logo"
+            alt="Octopus Digital"
+            src="/release-review-assets/logo-octopus-digital.png"
+          />
+          <button class="on" id="home">Overview</button>
+          <button id="all">History</button>
+          <a id="manage-review" href="/release-review/manage" hidden
+            >Manage features</a
+          >
+          <button hidden class="launch" aria-label="Present" id="present">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            >
+              <rect x="2" y="4" width="20" height="14" rx="2" />
+              <path d="M12 18v3m-5 0h10" /></svg
+            ><span>Present</span>
+          </button>
+        </nav>
+        <section id="overview">
+          <div class="lead">
+            <div class="mast">
+              <canvas class="sea" aria-hidden="true"></canvas>
+              <div class="wrap hero">
+                <div class="words">
+                  <div class="meta">
+                    IPP meeting<i></i><span id="meeting-title"></span>
+                  </div>
+                  <h1>Release <span>review</span></h1>
+                  <div class="figures">
+                    <span><b id="total"></b> features</span><i></i
+                    ><span><b id="demos"></b> demos</span><i></i
+                    ><span><b id="products"></b> products</span>
+                  </div>
+                </div>
+                <button hidden id="film" class="watch">
+                  <span class="orb"
+                    ><svg viewBox="0 0 24 24" fill="currentColor">
+                      <path
+                        d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z"
+                      /></svg></span
+                  ><strong id="film-label"></strong><small></small>
+                </button>
+              </div>
+            </div>
           </div>
+          <div class="wrap content">
+            <aside>
+              <div class="distribution" aria-label="Features by product">
+                <div class="sectionhead"><h2>Features by product</h2></div>
+                <div class="legend">
+                  <span>This meeting</span><span>Earlier catalog</span>
+                </div>
+                <div id="bars"></div>
+                <p>Earlier counts include features from older IPP meetings.</p>
+              </div>
+            </aside>
+            <section>
+              <div class="sectionhead">
+                <h2 id="list-heading">Meeting highlights</h2>
+                <button class="switch" id="see"></button>
+              </div>
+              <div id="highlights" aria-live="polite"></div>
+            </section>
+          </div>
+        </section>
+      </div>
+      <section class="wrap" hidden id="catalog">
+        <div class="flex">
+          <h2 id="catalog-heading"></h2>
+          <button class="link" id="reset">Clear filters</button>
         </div>
-        <button class="film" id="film" hidden>
-          <span class="play"></span
-          ><span><span id="film-label"></span><small></small></span>
-        </button>
+        <div id="history-summary" class="panel history-summary" hidden>
+          <dl class="history-stats" aria-label="Release Review totals">
+            <div>
+              <dt>Features</dt>
+              <dd id="history-features"></dd>
+            </div>
+            <div>
+              <dt>Video demos</dt>
+              <dd id="history-demos"></dd>
+            </div>
+            <div>
+              <dt>Products</dt>
+              <dd id="history-products"></dd>
+            </div>
+          </dl>
+          <button class="outline" id="history-film">
+            Watch the period highlights
+          </button>
+        </div>
+        <div class="tools">
+          <select id="meeting" aria-label="IPP meeting">
+            <option value="">All meetings</option></select
+          ><input
+            id="search"
+            aria-label="Search features"
+            placeholder="Search features or products"
+          /><select id="product" aria-label="Product">
+            <option value="">All products</option></select
+          ><select id="type" aria-label="Recording">
+            <option value="">All features</option>
+            <option>With demo</option>
+            <option>Without demo</option>
+          </select>
+        </div>
+        <p id="found" aria-live="polite" style="margin-bottom: 14px"></p>
+        <div id="list"></div>
+      </section>
+    </main>
+    <dialog id="modal" aria-labelledby="caption">
+      <div class="inner">
+        <div class="flex">
+          <span id="label" class="over"></span
+          ><button id="close" class="close" aria-label="Close">×</button>
+        </div>
+        <h2 id="caption"></h2>
+        <p id="detail"></p>
       </div>
-      <div class="grid">
-        <section class="panel">
-          <div class="flex">
-            <h2>Meeting highlights</h2>
-            <button class="link" id="see">View meeting features →</button>
-          </div>
-          <div id="highlights"></div>
-        </section>
-        <section class="panel chart">
-          <h2>Features by product</h2>
-          <div class="legend">
-            <span>This meeting</span
-            ><span class="earlier-key">Earlier catalog</span>
-          </div>
-          <div id="bars"></div>
-          <p class="muted chart-note">
-            Earlier counts include Older IPP meetings.
-          </p>
-        </section>
+      <div class="share">
+        <button id="copy" class="link">Copy video link</button
+        ><input id="manual" hidden readonly aria-label="Video link" />
       </div>
-    </section>
-    <section hidden id="catalog">
-      <div class="flex">
-        <h2 id="catalog-heading"></h2>
-        <button class="link" id="reset">Clear filters</button>
+      <video controls playsinline></video>
+      <div class="error" hidden id="error">
+        The video could not load. Check your connection or
+        <a target="_blank" rel="noopener" id="direct">open the recording</a>.
       </div>
-      <div id="history-summary" class="panel history-summary" hidden>
-        <dl class="history-stats" aria-label="Release Review totals">
-          <div><dt>Features</dt><dd id="history-features"></dd></div>
-          <div><dt>Video demos</dt><dd id="history-demos"></dd></div>
-          <div><dt>Products</dt><dd id="history-products"></dd></div>
-        </dl>
-        <button class="outline" id="history-film">
-          Watch the period highlights
-        </button>
+      <div class="flex foot" id="foot">
+        <button class="outline" id="prev">← Back</button
+        ><span id="step" class="num"></span
+        ><button class="primary" id="next">Next →</button>
       </div>
-      <div class="tools">
-        <select id="meeting" aria-label="IPP meeting">
-          <option value="">All meetings</option></select
-        ><input
-          id="search"
-          aria-label="Search features"
-          placeholder="Search features or products"
-        /><select id="product" aria-label="Product">
-          <option value="">All products</option></select
-        ><select id="type" aria-label="Recording">
-          <option value="">All features</option>
-          <option>With demo</option>
-          <option>Without demo</option>
-        </select>
-      </div>
-      <p id="found" aria-live="polite" style="margin-bottom: 14px"></p>
-      <div id="list"></div>
-    </section>
-  </main>
-  <dialog id="modal" aria-labelledby="caption">
-    <div class="inner">
-      <div class="flex">
-        <span id="label" class="over"></span
-        ><button id="close" class="close" aria-label="Close">×</button>
-      </div>
-      <h2 id="caption"></h2>
-      <p id="detail"></p>
-    </div>
-    <div class="share">
-      <button id="copy" class="link">Copy video link</button
-      ><input id="manual" hidden readonly aria-label="Video link" />
-    </div>
-    <video controls playsinline></video>
-    <div class="error" hidden id="error">
-      The video could not load. Check your connection or
-      <a target="_blank" rel="noopener" id="direct">open the recording</a>.
-    </div>
-    <div class="flex foot" id="foot">
-      <button class="outline" id="prev">← Back</button
-      ><span id="step" class="num"></span
-      ><button class="primary" id="next">Next →</button>
-    </div>
-  </dialog>
+    </dialog>
+  </body>
 </html>

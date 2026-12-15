@@ -356,6 +356,7 @@ def register_release_review(app, default_directory):
             rows = visible_features(state, full_review)
             products = PRODUCTS if full_review else [p for p in PRODUCTS if any(f["product"] == p for f in rows)]
             return jsonify(products=products, overview_url=overview_url, public_view=not internal,
+                           overview_duration=overview.get("duration") if overview else None,
                            can_manage=bool(getattr(g, "epr_user", {}).get("is_superadmin")),
                            features=[viewer_feature(f, showcase=showcase) for f in rows])
 

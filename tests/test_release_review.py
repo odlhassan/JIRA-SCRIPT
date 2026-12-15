@@ -224,7 +224,7 @@ class ReleaseReviewTests(unittest.TestCase):
             ("overview", state, "3" * 32),
         ):
             record["overview" if feature_id == "overview" else "video"] = {
-                "id": asset_id, "provider": "app_service", "bytes": 10,
+                "id": asset_id, "provider": "app_service", "bytes": 10, "duration": 138.5,
             }
             (media_dir / (asset_id + ".mp4")).write_bytes(b"0123456789")
         inventory_path.write_text(json.dumps(state), encoding="utf8")
@@ -234,6 +234,7 @@ class ReleaseReviewTests(unittest.TestCase):
         showcase = self.client.get(API + "/showcase").json
         self.assertIn("OmniProcess", showcase["products"])
         self.assertFalse(showcase["can_manage"])
+        self.assertEqual(showcase["overview_duration"], 138.5)
         self.assertEqual([row["id"] for row in showcase["features"]], [published["id"]])
         watch_url = f"/release-review/watch/{published['id']}"
         watch = self.client.get(watch_url)

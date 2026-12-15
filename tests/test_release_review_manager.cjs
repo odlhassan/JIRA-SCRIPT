@@ -155,6 +155,7 @@ async function testManager(browser, {url, sid, video}) {
   const overview = await browser.newPage();
   await overview.goto(url + '/release-review');
   await expect(overview.locator('#film')).toContainText('Watch the highlights');
+  await expect(overview.locator('#film small')).toContainText('0:01');
   await expect(overview.locator('#present')).toBeHidden();
   await overview.locator('#film').click();
   await expect(overview.locator('video')).toHaveAttribute('src', /media\/overview\//);
@@ -245,6 +246,16 @@ async function main() {
     await expect(review.locator('#total')).toHaveText('4');
     await expect(review.locator('#products')).toHaveText('3');
     await expect(review.locator('#manage-review')).toBeHidden();
+    const connect = review.locator('#bars .bar[data-product="OmniConnect"]');
+    await expect(connect.locator('.current-count')).toHaveText('2');
+    await expect(connect.locator('.earlier-count')).toHaveText('0');
+    await connect.click();
+    await expect(connect).toHaveAttribute('aria-pressed', 'true');
+    await expect(review.locator('#highlights .row')).toHaveCount(2);
+    await review.locator('#see').click();
+    await expect(connect).toHaveAttribute('aria-pressed', 'false');
+    await review.locator('#see').click();
+    await expect(review.locator('#highlights .row')).toHaveCount(4);
     const management = await review.request.get(fixture.url + '/release-review/manage', { maxRedirects: 0 });
     expect(management.status()).toBe(302);
     await review.goto(fixture.url + '/release-review#history');

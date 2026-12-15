@@ -128,7 +128,14 @@ async function loadBriefing() {
   $("film-label").textContent = data.overview_url
     ? "Watch the highlights"
     : "Watch the first demo";
-  $("film").querySelector("small").textContent = hero?.title || hero?.brief || "";
+  const seconds = Math.round(data.overview_duration);
+  const runtime =
+    seconds > 0
+      ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+      : "";
+  $("film").querySelector("small").textContent = data.overview_url
+    ? [film.brief, runtime].filter(Boolean).join(" · ")
+    : hero?.title || "";
   const sequence = stories;
   function elem(tag, cls, text) {
     const node = document.createElement(tag);
@@ -136,9 +143,8 @@ async function loadBriefing() {
     if (text) node.textContent = text;
     return node;
   }
-  function card(item, highlight) {
+  function productIcon(item) {
     const c = choices.find((x) => x[0] === item.product),
-      row = elem(item.video_url ? "button" : "div", "row"),
       icon = elem("span", "icon");
     const logo = productLogos[item.product];
     if (logo) {
@@ -149,7 +155,7 @@ async function loadBriefing() {
       img.loading = "lazy";
       img.decoding = "async";
       icon.append(img);
-    } else {
+    } else if (c) {
       icon.style.color = c[3];
       icon.style.background = c[4];
       icon.innerHTML =
@@ -157,13 +163,18 @@ async function loadBriefing() {
         c[5] +
         '"/></svg>';
     }
-    const copy = elem("div", "");
+    return icon;
+  }
+  function card(item, highlight, overview = false) {
+    const row = elem(item.video_url ? "button" : "div", "row");
+    const copy = elem("div", "info");
     copy.append(
       elem("small", "", item.product),
       elem("strong", "", highlight ? item.headline : item.title),
     );
     if (!highlight) copy.append(elem("p", "", item.brief));
-    row.append(icon, copy);
+    if (!overview) row.append(productIcon(item));
+    row.append(copy);
     if (item.video_url) {
       row.append(elem("span", "mini"));
       row.onclick = () => openPlayer(item);
@@ -186,11 +197,32 @@ async function loadBriefing() {
   meetingGroups.forEach((group) =>
     $("meeting").add(new Option(group.title, group.key)),
   );
-  if (!stories.length)
-    $("highlights").textContent = meetingRows.length
-      ? "View meeting features to read the briefs."
-      : "No published features yet.";
-  stories.forEach((x) => $("highlights").append(card(x, true)));
+  let selected = "";
+  function showMeeting(filter = "") {
+    selected = filter;
+    const highlights = !filter;
+    const items = highlights
+      ? stories
+      : meetingRows.filter((row) => filter === "*" || row.product === filter);
+    $("list-heading").textContent = highlights
+      ? "Meeting highlights"
+      : filter === "*"
+        ? "All features"
+        : filter;
+    $("see").textContent = highlights
+      ? "View all " + meetingRows.length + " →"
+      : "← Highlights";
+    $("see").hidden = !meetingRows.length;
+    $("highlights").replaceChildren(
+      ...items.map((item) => card(item, highlights, true)),
+    );
+    if (!items.length)
+      $("highlights").textContent = meetingRows.length
+        ? "View all features to read the briefs."
+        : "No published features yet.";
+    for (const bar of $("bars").children)
+      bar.setAttribute("aria-pressed", String(bar.dataset.product === filter));
+  }
   const counts = data.products
     .map((product) => {
       const current = meetingRows.filter(
@@ -205,20 +237,23 @@ async function loadBriefing() {
   const largestTotal = Math.max(1, ...counts.map((row) => row.total));
   counts.forEach(({ product, current, earlier }) => {
     const bar = elem("button", "bar"),
-      label = elem("span", "flex"),
-      values = elem("span", "counts");
+      label = elem("span", "", product),
+      values = elem("span", "values");
     values.append(
       elem("b", "current-count", String(current)),
-      elem("span", "separator", "+"),
-      elem("b", "earlier-count", String(earlier)),
+      elem("em", "separator", "+"),
+      elem("span", "earlier-count", String(earlier)),
     );
-    label.append(elem("span", "", product), values);
-    const track = elem("i", "track");
+    const symbol = productIcon({ product });
+    symbol.className = "symbol";
+    symbol.setAttribute("aria-hidden", "true");
+    bar.dataset.product = product;
+    const track = elem("span", "stack");
     for (const [className, count] of [
       ["current", current],
       ["earlier", earlier],
     ]) {
-      const segment = elem("u", className);
+      const segment = elem("i", className);
       segment.style.width = (count / largestTotal) * 100 + "%";
       track.append(segment);
     }
@@ -229,15 +264,20 @@ async function loadBriefing() {
         current +
         " this meeting, " +
         earlier +
-        " earlier. View meeting features.",
+        " earlier. " +
+        (current ? "Filter meeting features." : "View history."),
     );
-    bar.append(label, track);
+    bar.append(symbol, label, values, track);
     bar.onclick = () => {
-      showCatalog(current ? currentDate : "", product);
+      if (!current) return showCatalog("", product);
+      showMeeting(selected === product ? "" : product);
+      if (matchMedia("(max-width:640px)").matches)
+        $("list-heading").scrollIntoView({ block: "nearest" });
     };
     $("bars").append(bar);
     $("product").add(new Option(product, product));
   });
+  showMeeting();
   function render() {
     const day = $("meeting").value,
       base = day ? rows.filter((row) => recordedOn(row, day)) : rows;
@@ -318,10 +358,11 @@ async function loadBriefing() {
     window.scrollTo(0, 0);
   }
   $("all").onclick = () => showCatalog();
-  $("see").onclick = () => showCatalog(currentDate);
+  $("see").onclick = () => showMeeting(selected ? "" : "*");
   $("reset").onclick = () =>
     showCatalog($("history-summary").hidden ? currentDate : "");
   $("home").onclick = () => {
+    showMeeting();
     $("overview").hidden = false;
     $("catalog").hidden = true;
     $("all").className = "";
@@ -386,69 +427,175 @@ async function loadBriefing() {
     video.removeAttribute("src");
     video.load();
   };
-  const canvas = document.querySelector("canvas");
-  function paint() {
-    const width = canvas.clientWidth,
-      height = canvas.clientHeight;
-    if (!width) return;
+  setupWave(document.querySelector(".sea"), modal);
+
+  function setupWave(canvas, modal) {
     const ctx = canvas.getContext("2d"),
-      mobile = width < 700;
-    canvas.width = width * 2;
-    canvas.height = height * 2;
-    ctx.scale(2, 2);
-    const bg = ctx.createRadialGradient(
-      width * 0.8,
-      height * 0.47,
-      0,
-      width * 0.8,
-      height * 0.47,
-      width * 0.62,
-    );
-    bg.addColorStop(0, "#075792");
-    bg.addColorStop(0.65, "#072c57");
-    bg.addColorStop(1, "#081d39");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, width, height);
-    ctx.lineWidth = 0.88;
-    for (let layer = 0; layer < 2; layer++) {
-      for (let k = 0; k < 83; k++) {
-        const t = k / 82;
-        ctx.beginPath();
-        for (let j = 0; j <= 320; j++) {
-          const x = j / 320,
-            y =
-              layer === 0
-                ? 0.54 +
-                  0.41 * Math.sin(x * 8.2 - 1.2 + t * 1.1) +
-                  t * 0.54 -
-                  0.35 * x
-                : 0.69 +
-                  0.23 * Math.cos(x * 7.7 + 2.6 - t * 1.8) +
-                  0.43 * t -
-                  0.31 * x;
-          const xx =
-              width * ((mobile ? 0.05 : 0.355) + x * (mobile ? 0.95 : 0.645)),
-            yy = height * (mobile ? 0.58 + y * 0.48 : y);
-          if (!j) ctx.moveTo(xx, yy);
-          else ctx.lineTo(xx, yy);
+      reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let W,
+      H,
+      mobile,
+      raf,
+      last = 0,
+      inView = true;
+    function size() {
+      W = canvas.clientWidth;
+      H = canvas.clientHeight / 1.32;
+      mobile = W <= 640;
+      if (!W || !H) return;
+      let px = Math.min(2, devicePixelRatio || 1);
+      canvas.width = Math.round(px * W);
+      canvas.height = Math.round(px * canvas.clientHeight);
+      ctx.setTransform(px, 0, 0, px, 0, px * H * 0.16);
+      paint(0);
+    }
+    // Interpolate between the crest and trough so each stroke follows the same wave.
+    function paint(t) {
+      if (!W || !H) return;
+      ctx.clearRect(0, -H * 0.17, W, H * 1.34);
+      const time = t * 0.00048,
+        s = Math.sin;
+      const steep = (x) => 1 / (1 + Math.exp(-16 * (x - 0.597)));
+      const crest = (x) =>
+        mobile
+          ? 0.67 - 0.27 * x - 0.09 * s(4.8 * x - 1) + 0.018 * s(time + 6 * x)
+          : 0.785 +
+            0.053 * s(x * 7 - 0.6) -
+            0.614 * steep(x) +
+            0.069 * s(10 * x + 2.4) +
+            0.028 * s(time + x * 8);
+      const trough = (x) =>
+        mobile
+          ? 0.95 - 0.06 * s(6 * x + 0.5)
+          : 0.93 +
+            0.047 * s(x * 10 + 1.7) -
+            0.122 * steep(x) +
+            0.083 * s(11 * x - 1.8) +
+            0.024 * s(7 * x - time);
+      const band = (x, v) =>
+        H *
+        (crest(x) * (1 - v) +
+          trough(x) * v +
+          (0.03 * s(time + 8 * x + 5 * v) + 0.018 * s(17 * x - time - v * 8)) *
+            s(v * Math.PI));
+      let grad = ctx.createLinearGradient(0, H * 0.15, W, H * 0.67);
+      for (const [k, c] of [
+        [0, "#13bbcd00"],
+        [0.16, "#53dbd946"],
+        [0.36, "#0294c8b8"],
+        [0.54, "#007dba"],
+        [0.735, "#034a88"],
+        [0.91, "#006caa"],
+        [1, "#02abb8"],
+      ])
+        grad.addColorStop(k, c);
+      function line(fn, rev = false) {
+        let steps = 135;
+        for (let i = 0; i <= steps; i++) {
+          let x = (rev ? steps - i : i) / steps;
+          ctx.lineTo(W * x, fn(x));
         }
-        const grad = ctx.createLinearGradient(
-          width * (mobile ? 0.05 : 0.355),
-          0,
-          width,
-          0,
+      }
+      function fill(a, b, color) {
+        ctx.beginPath();
+        line(a);
+        line(b, true);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+      fill(
+        (x) => band(x, 0) - H * (0.06 + 0.055 * s(9 * x + time)),
+        (x) => band(x, 0.62),
+        "#199edd24",
+      );
+      fill(
+        (x) => band(x, 0) - H * 0.055 * s(12 * x - 1.5 + time),
+        (x) => band(x, 0.7),
+        "#00bac947",
+      );
+      fill(
+        (x) => band(x, 0),
+        (x) => band(x, 1),
+        grad,
+      );
+      let dark = ctx.createLinearGradient(W * 0.33, H * 0.5, W, H * 0.8);
+      dark.addColorStop(0, "#056f9e00");
+      dark.addColorStop(0.61, "#00385db0");
+      dark.addColorStop(1, "#002e5b00");
+      fill(
+        (x) => band(x, 0.26 + 0.19 * s(8 * x - time)),
+        (x) => band(x, 1),
+        dark,
+      );
+      const m = ctx.createLinearGradient(0, 0, W, 0);
+      [
+        "#0d9cd600",
+        "#027cc084",
+        "#43f3edbb",
+        "#81ffff66",
+        "#73e5fd22",
+        "#42f9e5bf",
+      ].forEach((c, i) => m.addColorStop(i / 5, c));
+      ctx.lineWidth = 0.82;
+      ctx.strokeStyle = m;
+      for (let j = 0; j < 64; j++) {
+        const v = j / 63;
+        ctx.beginPath();
+        line(
+          (x) =>
+            band(x, 0.12 + v * 0.89) +
+            H *
+              (0.12 * s(x * 10 + 2 * v + time) -
+                0.075 * s(x * 15 - time + v * 2)) *
+              s(v * Math.PI + 0.7),
         );
-        grad.addColorStop(0, "transparent");
-        grad.addColorStop(0.38, layer ? "#329dff69" : "#2981ef65");
-        grad.addColorStop(0.75, layer ? "#5cf7e3b0" : "#328bea88");
-        grad.addColorStop(1, layer ? "#79ffdece" : "#58c7ffbb");
-        ctx.strokeStyle = grad;
+        ctx.stroke();
+      }
+      ctx.lineWidth = 0.65;
+      for (let j = 0; j < 34; j++) {
+        const v = j / 33;
+        ctx.beginPath();
+        line(
+          (x) =>
+            band(x, 0.03 + 0.9 * v) +
+            H * 0.136 * s(9 * x - 2.4 * v - time * 0.6 - 1.4),
+        );
+        ctx.strokeStyle = j % 5 ? "#5ddcf147" : "#84f9fc92";
         ctx.stroke();
       }
     }
-  }
-  new ResizeObserver(paint).observe(canvas);
+    function tick(t) {
+      if (
+        !W ||
+        !H ||
+        !inView ||
+        modal.open ||
+        document.hidden ||
+        reduced.matches
+      )
+        return;
+      if (t - last > 45) {
+        paint(t);
+        last = t;
+      }
+      raf = requestAnimationFrame(tick);
+    }
 
+    function refreshWave() {
+      cancelAnimationFrame(raf);
+      size();
+      tick(performance.now());
+    }
+    new ResizeObserver(refreshWave).observe(canvas);
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      refreshWave();
+    }).observe(canvas);
+    reduced.addEventListener("change", refreshWave);
+    document.addEventListener("visibilitychange", refreshWave);
+    modal.addEventListener("close", refreshWave);
+  }
   if (location.hash === "#history") {
     showCatalog();
   } else if (/^#feature-[a-f0-9]{32}$/.test(location.hash)) {
