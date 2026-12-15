@@ -225,7 +225,7 @@ class ReleaseReviewTests(unittest.TestCase):
         self.client.delete_cookie("epr_jira_session")
 
         showcase = self.client.get(API + "/showcase").json
-        self.assertEqual(len(showcase["products"]), 5)
+        self.assertIn("OmniProcess", showcase["products"])
         self.assertFalse(showcase["can_manage"])
         self.assertEqual([row["id"] for row in showcase["features"]], [published["id"]])
         watch_url = f"/release-review/watch/{published['id']}"

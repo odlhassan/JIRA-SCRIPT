@@ -19,7 +19,7 @@ from jira_oauth import save_private
 from release_review_sharepoint import SharePointMedia, SharePointMediaError
 
 ASSETS = Path(__file__).with_name("release_review")
-PRODUCTS = ("OmniConnect", "Fintech Fuel", "Digital Log", "OmniChat", "OmniDocs")
+PRODUCTS = ("OmniConnect", "Fintech Fuel", "Digital Log", "OmniChat", "OmniDocs", "OmniProcess")
 PRODUCT_BY_SLUG = {product.lower().replace(" ", "-"): product for product in PRODUCTS}
 CHUNK_BYTES = 4 * 1024 * 1024
 UPLOAD_TTL = 86400

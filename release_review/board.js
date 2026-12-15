@@ -46,6 +46,14 @@ async function loadBriefing() {
       "#e9f3fe",
       "M5 3h10l4 4v4M5 3v18h6M8 8h5m-5 4h3M19 19l3 3M20 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
     ],
+    [
+      "OmniProcess",
+      "",
+      "",
+      "#456972",
+      "#e6f1f2",
+      "M4 18V8h5v10M9 18V4h6v14M15 18v-7h5v7M3 20h18",
+    ],
   ];
 
   $("manage-review").hidden = !data.can_manage;
