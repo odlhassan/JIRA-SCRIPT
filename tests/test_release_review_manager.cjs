@@ -131,6 +131,7 @@ async function testManager(browser, {url, sid, video}) {
   await guest.goto(url + '/release-review');
   await expect(guest.locator('#meeting-title')).toHaveText('5 January 2027');
   await expect(guest.locator('#total')).toHaveText('1');
+  await expect(guest.locator('#film')).toContainText('Watch the first demo');
   await guest.locator('#film').click();
   await expect(guest.locator('video')).toHaveJSProperty('paused', false);
   await guest.locator('#close').click();
@@ -148,6 +149,17 @@ async function testManager(browser, {url, sid, video}) {
   await page.getByRole('button', { name: 'Achievements film' }).click();
   await expect(title).toHaveText('Achievements film');
   await expect(editor.getByRole('heading', { name: 'Overview recording' })).toBeVisible();
+  await editor.getByLabel('Choose an MP4').setInputFiles(video);
+  await attach.click();
+  await expect(editor.getByText('Video attached.', { exact: true })).toBeVisible();
+  const overview = await browser.newPage();
+  await overview.goto(url + '/release-review');
+  await expect(overview.locator('#film')).toContainText('Watch the highlights');
+  await expect(overview.locator('#present')).toBeHidden();
+  await overview.locator('#film').click();
+  await expect(overview.locator('video')).toHaveAttribute('src', /media\/overview\//);
+  await expect(overview.locator('video')).toHaveJSProperty('paused', false);
+  await overview.close();
   await page.getByText('Upload managed recordings', { exact: true }).click();
   const folder = path.join(path.dirname(video), 'managed_folder');
   await mkdir(path.join(folder, 'OmniConnect'), { recursive: true });

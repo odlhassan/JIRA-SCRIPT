@@ -115,8 +115,7 @@ async function loadBriefing() {
     if (row.video_url && !stories.some((item) => item.product === row.product))
       stories.push({ ...row, headline: row.title });
   }
-  $("film").hidden = $("present").hidden = !stories.length;
-  $("film").querySelector("small").textContent = stories[0]?.title || "";
+  $("present").hidden = !stories.length;
   $("history-film").hidden = !data.overview_url;
   const film = {
     product: "Octopus Digital",
@@ -124,6 +123,12 @@ async function loadBriefing() {
     brief: "R&D achievements",
     video_url: data.overview_url,
   };
+  const hero = data.overview_url ? film : stories[0];
+  $("film").hidden = !hero;
+  $("film-label").textContent = data.overview_url
+    ? "Watch the highlights"
+    : "Watch the first demo";
+  $("film").querySelector("small").textContent = hero?.title || hero?.brief || "";
   const sequence = stories;
   function elem(tag, cls, text) {
     const node = document.createElement(tag);
@@ -365,7 +370,7 @@ async function loadBriefing() {
   video.onerror = () => {
     if (modal.open && video.hasAttribute("src")) $("error").hidden = false;
   };
-  $("film").onclick = () => openPlayer(stories[0]);
+  $("film").onclick = () => openPlayer(hero);
   $("present").onclick = () => openPlayer(stories[0], 0);
   $("history-film").onclick = () => openPlayer(film);
   $("next").onclick = () =>

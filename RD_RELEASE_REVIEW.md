@@ -21,7 +21,7 @@ EPR viewers can browse what the five product teams built during the September to
 
 ## Explanations
 
-Use Overview for the latest IPP highlights, Present for a guided sequence and History to search the catalog or watch the achievements film.
+The Overview header plays the Achievements film uploaded in Manage features. Without a film it offers the first available meeting demo. If neither exists the play button stays hidden. Present still starts the product demo sequence. History includes the same film and the searchable catalog.
 
 As superadmin, open Manage features. On desktop the first saved feature opens alongside the catalog. On narrow screens the catalog opens first. Choose a row to open its editor and use Feature catalog to return with the same search and filters. Search matches words across the title, brief, product, and seeded feature key. Product, publication, and recording filters narrow those matches together. Clear filters restores the full catalog. The top counts cover the complete inventory. The count above the rows reports the number of matches. Use Details to edit and save a feature. Add feature starts with Draft publication and uses the selected product filter when one is set. The saved publication state controls viewer visibility. Opening another item prompts before discarding edits or a selected MP4. Open Video after saving to select and preview an MP4, then choose Attach video. EPR validates the recording and stores it in the configured private SharePoint library, Azure Blob container, or EPR App Service persistent media directory. If validation fails, the currently attached video stays active. The manager can play the current attachment, including a draft's attachment. Removing it requires confirmation.
 
