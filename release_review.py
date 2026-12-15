@@ -23,7 +23,23 @@ PRODUCTS = ("OmniConnect", "Fintech Fuel", "Digital Log", "OmniChat", "OmniDocs"
 PRODUCT_BY_SLUG = {product.lower().replace(" ", "-"): product for product in PRODUCTS}
 CHUNK_BYTES = 4 * 1024 * 1024
 UPLOAD_TTL = 86400
-ASSET_FILES = {"review.css", "review.js", "manage.js"}
+# Existing feature IDs in the December briefing. An explicit assignment (including null) takes precedence.
+DECEMBER_BRIEFING = {
+    "e39b5cca24d24e7e9d6a27b951235b0c",
+    "5baf2884b5d84bab9f7a6ba0557abf79",
+    "cce85276d6b04b2f841937f61feb487c",
+    "a67e7c58562c4474a0a39d7ed8110310",
+    "cfe78b9c2ef54a41a29d00e75c06f0a1",
+    "b763578201a340af8c9e14004d81f16f",
+    "ec0d7d92dda9451e8057257ea69a133b",
+    "74466511a7e445999980aca8fd23f634",
+    "4804a548959f4820aafca3e482e1c057",
+    "912ad57b96d745a787ef0fd886d8d821",
+    "673cd47d6b854289bbd33ce8d70ac907",
+    "6242e2aaa5084295ba0c9d5f7ef316c0",
+    "617e56f84abe4c3b861c4cfefbb93583",
+}
+ASSET_FILES = {"board.css", "board.js", "review.css", "review.js", "manage.js"}
 
 
 def validate_video(path):
@@ -84,6 +100,13 @@ def feature_fields(body):
         ):
             raise ValueError("Use a release date in YYYY-MM-DD format.")
         result["release_date"] = release_date or None
+    if "ipp_meeting_date" in body:
+        meeting = body["ipp_meeting_date"]
+        if meeting not in (None, "") and (
+            not isinstance(meeting, str) or date.fromisoformat(meeting).isoformat() != meeting
+        ):
+            raise ValueError("Use a calendar date for the IPP meeting.")
+        result["ipp_meeting_date"] = meeting or None
     return dict(result, product=product, visibility=visibility, sort=order, recorded_date_ranges=dates)
 
 
@@ -218,6 +241,9 @@ def register_release_review(app, default_directory):
         keys = ("id", "product", "title", "brief", "recorded_date_ranges")
         result = {key: feature[key] for key in keys}
         result["release_date"] = feature.get("release_date")
+        if management or showcase:
+            default_meeting = "2026-12-16" if feature["id"] in DECEMBER_BRIEFING else None
+            result["ipp_meeting_date"] = feature.get("ipp_meeting_date", default_meeting)
         video = feature["video"]
         if video:
             prefix = "/api/release-review/manage/media" if management else "/api/release-review/media"
@@ -246,7 +272,7 @@ def register_release_review(app, default_directory):
 
     @app.get("/release-review")
     def release_review_page():
-        return render_template_string(viewer_template, title="R&D Release Review")
+        return send_file(ASSETS / "board.html")
 
     watch_template = (ASSETS / "watch.html").read_text(encoding="utf-8")
 

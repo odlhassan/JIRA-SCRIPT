@@ -66,3 +66,5 @@ Team Worklog Hours prioritizes all employees’ worklog hours before leave, uses
 Product Releases opens from Reports at `/product-releases`. A product URL such as `/product-releases/omnichat` lists its dated releases and feature videos. Share one release at `/product-releases/omnichat/2026-12-10`. Set the feature's Release date in the shared Release Review manager. EPR applies the existing publication settings on both pages. See the [Azure hostname setup](AZURE_APP_SERVICE.md#product-releases-hostname) for the optional public address.
 
 The [R&D Release Review](RD_RELEASE_REVIEW.md) is available without sign-in at `/release-review`, including all published features across five products and the achievements film. The EPR superadmin uses the searchable feature catalog and Details and Video editors at `/release-review/manage` to manage publication and private MP4s. The media backend can use a private SharePoint library, Azure Blob container, or EPR App Service storage.
+
+The public R&D briefing at /release-review opens on the latest published IPP meeting. Use History for previous meetings and the achievements film. Superadmins assign IPP dates in Manage features.

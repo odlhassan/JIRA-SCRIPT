@@ -109,3 +109,5 @@ $env:EPR_AUTH_ENABLED='1'
 ```
 
 Open `http://127.0.0.1:3121/employee_capacity_utilization_report.html` and expect login. Without local OAuth configuration, Continue is disabled with an explanation. API/browser tests use temporary identities and mock Jira writes. Production checks must verify anonymous denial and Hassan's existing Admin session without submitting another worklog.
+
+Release Review allows signed-out GET and HEAD requests for the board assets and published showcase. The manager page, catalog edits and IPP meeting assignments require the EPR superadmin.

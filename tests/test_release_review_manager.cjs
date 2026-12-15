@@ -51,6 +51,7 @@ async function testManager(browser, {url, sid, video}) {
   await expect(editor.getByRole('button', { name: 'Video', exact: true })).toBeHidden();
   await editor.getByLabel('Title', { exact: true }).fill('Mobile release draft');
   await editor.getByLabel('Brief', { exact: true }).fill('Check if the demo can be published.');
+  await editor.getByLabel('IPP meeting date').fill('2027-01-05');
   await editor.getByLabel('Release date', { exact: true }).fill('2026-12-10');
   await editor.locator('select[name="product"]').selectOption('OmniChat');
   await editor.getByLabel('Reported dates').fill('2026-10-09 to 2026-10-07');
@@ -110,7 +111,7 @@ async function testManager(browser, {url, sid, video}) {
     assert.equal(await datedViewer.evaluate(() => window.copiedVideoUrl), directVideoUrl);
     await datedViewer.evaluate(() => { window.rejectVideoCopy = true; });
     await copyVideo.click();
-    const manualCopy = datedViewer.getByLabel('Direct video URL');
+    const manualCopy = datedViewer.getByLabel('Video link');
     await expect(manualCopy).toBeFocused();
     await expect(manualCopy).toHaveValue(directVideoUrl);
     assert.ok(await manualCopy.evaluate(input => input.selectionStart === 0 && input.selectionEnd === input.value.length));
@@ -123,6 +124,19 @@ async function testManager(browser, {url, sid, video}) {
   } finally {
     await datedViewer.close();
   }
+  await page.locator('#ipp-filter').selectOption('2027-01-05');
+  await expect(page.locator('.catalog-row')).toHaveCount(1);
+  await page.locator('#ipp-filter').selectOption('');
+  const guest = await browser.newPage();
+  await guest.goto(url + '/release-review');
+  await expect(guest.locator('#meeting-title')).toHaveText('5 January 2027');
+  await expect(guest.locator('#total')).toHaveText('1');
+  await guest.locator('#film').click();
+  await expect(guest.locator('video')).toHaveJSProperty('paused', false);
+  await guest.locator('#close').click();
+  await guest.locator('#all').click();
+  await expect(guest.locator('.history-group')).toHaveCount(2);
+  await guest.close();
   await page.locator('#video-filter').selectOption('with');
   await expect(page.locator('#result-count')).toHaveText('1 of 5 features');
   await expect(page.locator('#attached-count')).toHaveText('1');
@@ -217,16 +231,12 @@ async function main() {
     const review = await browser.newPage();
     await review.goto(fixture.url + '/release-review');
     await expect(review.locator('#total')).toHaveText('4');
-    await expect(review.locator('#product-count')).toHaveText('3');
-    await expect(review.locator('#achievements')).toBeVisible();
+    await expect(review.locator('#products')).toHaveText('3');
     await expect(review.locator('#manage-review')).toBeHidden();
     const management = await review.request.get(fixture.url + '/release-review/manage', { maxRedirects: 0 });
     expect(management.status()).toBe(302);
-    await expect(review.locator('#showcase-range')).toHaveText(/^1 SEPT\s*–\s*16 DEC 2026$/);
-    await expect(review.locator('#to')).toHaveValue('2026-12-16');
-    await review.getByRole('button', { name: 'Oct 2026' }).click();
-    await expect(review.locator('#to')).toHaveValue('2026-10-31');
-    await expect(review.locator('#showcase-range')).toHaveText(/^1 SEPT\s*–\s*16 DEC 2026$/);
+    await review.locator('#all').click();
+    await expect(review.locator('[data-meeting="older"] .row')).toHaveCount(4);
     await review.close();
     await testProductReleases(browser, fixture);
     await testManager(browser, fixture);

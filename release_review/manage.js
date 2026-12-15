@@ -8,7 +8,7 @@
   const search = byId('feature-search');
   const layout = byId('manager-layout');
   const editTitle = byId('edit-title');
-  const filters = ['product-filter', 'visibility-filter', 'video-filter'].map(byId);
+  const filters = ['product-filter', 'visibility-filter', 'video-filter', 'ipp-filter'].map(byId);
   const input = byId('video-file');
   const preview = byId('preview');
   const film = byId('active-video');
@@ -75,13 +75,20 @@
   }
 
   function drawList() {
-    const [product, visibility, video] = filters.map(filter => filter.value);
+    const meetingFilter = byId('ipp-filter');
+    const selectedDate = meetingFilter.value;
+    const dates = [...new Set(inventory.features.map(row => row.ipp_meeting_date).filter(Boolean))].sort().reverse();
+    meetingFilter.replaceChildren(new Option('All meetings', ''), ...dates.map(day => new Option(day, day)),
+      new Option('Older IPP meetings', 'older'));
+    if (dates.includes(selectedDate) || selectedDate === 'older') meetingFilter.value = selectedDate;
+    const [product, visibility, video, meeting] = filters.map(filter => filter.value);
     const query = search.value.trim().toLowerCase();
     const terms = query ? query.split(/\s+/) : [];
     const list = byId('feature-list');
     const items = [];
     for (const row of inventory.features) {
       if ((product && row.product !== product) || (visibility && row.visibility !== visibility)) continue;
+      if (meeting && (row.ipp_meeting_date || 'older') !== meeting) continue;
       if (video && Boolean(row.video_url) !== (video === 'with')) continue;
       const subject = [row.title, row.product, row.brief, row.legacy_key].join(' ').toLowerCase();
       if (!terms.every(term => subject.includes(term))) continue;
@@ -98,7 +105,7 @@
       const detail = document.createElement('span');
       detail.className = 'catalog-row-meta';
       const productName = document.createElement('span');
-      productName.textContent = row.product;
+      productName.textContent = row.product + ' · ' + (row.ipp_meeting_date || 'Older IPP meetings');
       const badge = document.createElement('span');
       setBadge(badge, row.visibility);
       const media = document.createElement('span');
@@ -116,7 +123,7 @@
     const empty = byId('catalog-empty');
     empty.hidden = count > 0;
     empty.textContent = inventory.features.length ? 'No features match these filters.' : 'Add a feature to start your catalog.';
-    byId('clear-filters').hidden = !search.value && !product && !visibility && !video;
+    byId('clear-filters').hidden = !search.value && !product && !visibility && !video && !meeting;
   }
 
   function drawSummary() {
@@ -193,6 +200,7 @@
       fields.title.value = row?.title || '';
       fields.product.value = row?.product || filters[0].value || inventory.products[0];
       fields.brief.value = row?.brief || '';
+      fields.ipp_meeting_date.value = row?.ipp_meeting_date || '';
       fields.release_date.value = row?.release_date || '';
       fields.dates.value = (row?.recorded_date_ranges || []).map(range => range.join(' to ')).join('\n');
       fields.sort.value = row?.sort ?? 1000;

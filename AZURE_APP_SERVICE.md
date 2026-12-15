@@ -402,3 +402,5 @@ az webapp deploy --resource-group $eprResourceGroup --name releasenotes --src-pa
 ```
 
 In the EPR manager, confirm the Release date on the existing Public feature before sharing a dated link. In a signed-out browser, open `https://releasenotes.azurewebsites.net/omnichat` and confirm that the release date is listed with its video. Open the date link and verify the URL, the release's feature list, and video playback and seeking. The management and overview endpoints return 404 on the gateway. Internal viewers and managers sign in on the main EPR site.
+
+After deployment verify /release-review, board.css, board.js, showcase inventory and video ranges signed out. Confirm /release-review/manage redirects to login and its API returns 401.
