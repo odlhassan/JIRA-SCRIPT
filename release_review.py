@@ -12,7 +12,7 @@ from threading import RLock
 import time
 from uuid import uuid4
 
-from flask import Response, abort, g, jsonify, render_template_string, request, send_file
+from flask import Response, abort, g, jsonify, make_response, render_template_string, request, send_file
 from werkzeug.http import parse_range_header
 
 from jira_oauth import save_private
@@ -247,6 +247,19 @@ def register_release_review(app, default_directory):
     @app.get("/release-review")
     def release_review_page():
         return render_template_string(viewer_template, title="R&D Release Review")
+
+    watch_template = (ASSETS / "watch.html").read_text(encoding="utf-8")
+
+    @app.get("/release-review/watch/<feature_id>")
+    def release_review_watch(feature_id):
+        with lock:
+            feature, video = target(inventory(), feature_id)
+            if not video or feature is None or feature["visibility"] not in ("public", "published"):
+                abort(404)
+            recording = viewer_feature(feature, showcase=True)
+        response = make_response(render_template_string(watch_template, recording=recording))
+        response.cache_control.no_store = True
+        return response
 
     @app.get("/product-releases")
     @app.get("/product-releases/<product_slug>")

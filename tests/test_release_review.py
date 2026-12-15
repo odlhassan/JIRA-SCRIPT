@@ -228,6 +228,14 @@ class ReleaseReviewTests(unittest.TestCase):
         self.assertEqual(len(showcase["products"]), 5)
         self.assertFalse(showcase["can_manage"])
         self.assertEqual([row["id"] for row in showcase["features"]], [published["id"]])
+        watch_url = f"/release-review/watch/{published['id']}"
+        watch = self.client.get(watch_url)
+        self.assertEqual(watch.status_code, 200)
+        self.assertIn(b"<video controls", watch.data)
+        self.assertIn(showcase["features"][0]["video_url"].encode(), watch.data)
+        self.assertNotIn(b'id="inventory"', watch.data)
+        self.assertIn("no-store", watch.headers["Cache-Control"])
+        self.assertEqual(self.client.get(f"/release-review/watch/{draft['id']}").status_code, 404)
         for url in (showcase["features"][0]["video_url"], showcase["overview_url"]):
             with self.client.get(url, headers={"Range": "bytes=3-6"}) as response:
                 self.assertEqual((response.status_code, response.data, response.mimetype), (206, b"3456", "video/mp4"))
@@ -243,6 +251,7 @@ class ReleaseReviewTests(unittest.TestCase):
         self.client.delete_cookie("epr_jira_session")
         self.assertEqual(self.client.get(API + "/showcase").json["features"], [])
         self.assertEqual(self.client.get(showcase["features"][0]["video_url"]).status_code, 404)
+        self.assertEqual(self.client.get(watch_url).status_code, 404)
 
     def test_seed_is_idempotent_and_archive_is_private(self):
         self.login()

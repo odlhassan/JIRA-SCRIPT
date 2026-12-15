@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{{ recording.title }} | Release Review</title>
+  <link rel="stylesheet" href="/release-review-assets/review.css">
+</head>
+<body>
+  <main class="watch-page">
+    <header><p>{{ recording.product }}</p></header>
+    <h1>{{ recording.title }}</h1>
+    <video controls playsinline preload="metadata" src="{{ recording.video_url }}" aria-label="{{ recording.title }}">
+      Your browser does not support embedded video.
+    </video>
+    <p>{{ recording.brief }}</p>
+    <p><a href="/release-review">Browse Release Review</a></p>
+  </main>
+</body>
+</html>

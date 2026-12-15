@@ -69,15 +69,16 @@ function featureCard(x, date, titleTag) {
    link.type = 'url';
    link.readOnly = true;
    link.hidden = true;
-   link.setAttribute('aria-label', 'Direct video URL');
+   const watchUrl = productReleases ? video.src : new URL('/release-review/watch/' + x.id, location.origin).href;
+   link.setAttribute('aria-label', 'Video link');
    copy.addEventListener('click', async () => {
      feedback.textContent = '';
      try {
-       await navigator.clipboard.writeText(video.src);
+       await navigator.clipboard.writeText(watchUrl);
        link.hidden = true;
        feedback.textContent = 'Video link copied.';
      } catch {
-       link.value = video.src;
+       link.value = watchUrl;
        link.hidden = false;
        link.focus();
        link.select();

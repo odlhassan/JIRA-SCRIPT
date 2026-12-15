@@ -122,6 +122,7 @@ jobs:
               "release_review.py",
               "release_review_sharepoint.py",
               "release_review/index.html",
+              "release_review/watch.html",
               "release_review/manage.html",
               "release_review/review.css",
               "release_review/review.js",

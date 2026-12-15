@@ -292,3 +292,7 @@ h1{font-size:clamp(2.55rem,5.65vw,5.7rem);line-height:.98;font-weight:700;letter
 .release-back{display:inline-block;margin:0 0 .45rem}
 .dated-release .group-title a,.release-back{color:#214789;text-underline-offset:.2em}
 .timeline[hidden]{display:none}
+
+.watch-page{max-width:1120px;margin-inline:auto;padding-bottom:32px}
+.watch-page h1{font-size:clamp(1.6rem,4vw,2.6rem);margin-bottom:18px}
+.watch-page video{display:block;width:100%;max-height:72vh;background:#000;border-radius:8px}
