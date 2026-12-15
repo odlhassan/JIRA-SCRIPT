@@ -214,6 +214,15 @@ async function main() {
     ]);
     browser = await chromium.launch({ channel: 'msedge' });
     const fixture = JSON.parse(line);
+    const review = await browser.newPage();
+    await review.context().addCookies([{ name: 'epr_jira_session', value: fixture.sid, url: fixture.url }]);
+    await review.goto(fixture.url + '/release-review');
+    await expect(review.locator('#showcase-range')).toHaveText(/^1 SEPT\s*–\s*16 DEC 2026$/);
+    await expect(review.locator('#to')).toHaveValue('2026-12-16');
+    await review.getByRole('button', { name: 'Oct 2026' }).click();
+    await expect(review.locator('#to')).toHaveValue('2026-10-31');
+    await expect(review.locator('#showcase-range')).toHaveText(/^1 SEPT\s*–\s*16 DEC 2026$/);
+    await review.close();
     await testProductReleases(browser, fixture);
     await testManager(browser, fixture);
     console.log('Product Releases deep links and desktop and mobile Release Review manager workflows passed.');

@@ -188,7 +188,12 @@ from.min = from.value = first;
 to.max = to.value = last;
 const months=[['Sep','2026-09-01','2026-09-30'],['Oct','2026-10-01','2026-10-31'],['Nov','2026-11-01','2026-11-30'],['Dec','2026-12-01',last < '2026-12-31' ? last : '2026-12-31']];
 const fmt=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
-const format=d=>fmt.format(new Date(d+'T00:00:00Z'));
+const toUtcDate = date => new Date(date + 'T00:00:00Z');
+const format = date => fmt.format(toUtcDate(date));
+const showcaseFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+el('showcase-range').textContent = showcaseFormat.formatRange(toUtcDate(first), toUtcDate(last)).toUpperCase();
 el('total').textContent=rows.length;
 const playable = row => Boolean(row.video_url);
 el('product-count').textContent = new Set(rows.map(row => row.product)).size;

@@ -31,7 +31,8 @@ def serve(root):
     releases = {"f1": "2026-12-10", "f2": "2026-11-15", "f4": "2026-12-10"}
     seed = [
         dict(legacy_key=key, product=product, title=title, brief=brief,
-             recorded_date_ranges=[["2026-10-07", "2026-10-09"]], release_date=releases.get(key))
+             recorded_date_ranges=[["2026-12-16"]] if key == "f4" else [["2026-10-07", "2026-10-09"]],
+             release_date=releases.get(key))
         for key, product, title, brief in rows
     ]
     (data / "seed.json").write_text(json.dumps(seed), encoding="utf-8")
