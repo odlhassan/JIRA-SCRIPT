@@ -156,6 +156,13 @@ class ReleaseReviewTests(unittest.TestCase):
         self.assertEqual(self.client.put(url, json=dict(published, release_date=""), headers=ORIGIN).status_code, 200)
         self.assertEqual(self.client.get(dated_path).status_code, 404)
 
+    def test_product_logos_are_served_to_anonymous_visitors(self):
+        for name in ("logo-digital-log.png", "logo-fintech-fuel.png", "logo-omnichat.png", "logo-omniconnect.png"):
+            with self.client.get("/release-review-assets/" + name) as response:
+                self.assertEqual((response.status_code, response.mimetype), (200, "image/png"), name)
+                self.assertTrue(response.data.startswith(b"\x89PNG"), name)
+        self.assertEqual(self.client.get("/release-review-assets/logo-omnidocs.png").status_code, 302)
+
     def test_anonymous_inventory_and_ranges_only_for_explicitly_public_asset(self):
         self.login()
         admin = self.client.get(ADMIN).json["features"]

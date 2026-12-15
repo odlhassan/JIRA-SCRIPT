@@ -39,7 +39,10 @@ DECEMBER_BRIEFING = {
     "6242e2aaa5084295ba0c9d5f7ef316c0",
     "617e56f84abe4c3b861c4cfefbb93583",
 }
-ASSET_FILES = {"board.css", "board.js", "review.css", "review.js", "manage.js"}
+ASSET_FILES = {
+    "board.css", "board.js", "review.css", "review.js", "manage.js",
+    "logo-digital-log.png", "logo-fintech-fuel.png", "logo-omnichat.png", "logo-omniconnect.png",
+}
 
 
 def validate_video(path):

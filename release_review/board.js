@@ -5,6 +5,12 @@ async function loadBriefing() {
   const originURL = location.origin;
   const $ = (id) => document.getElementById(id),
     rows = data.features;
+  const productLogos = {
+    "Digital Log": "logo-digital-log.png",
+    "Fintech Fuel": "logo-fintech-fuel.png",
+    OmniChat: "logo-omnichat.png",
+    OmniConnect: "logo-omniconnect.png",
+  };
   const choices = [
     [
       "OmniConnect",
@@ -129,12 +135,23 @@ async function loadBriefing() {
     const c = choices.find((x) => x[0] === item.product),
       row = elem(item.video_url ? "button" : "div", "row"),
       icon = elem("span", "icon");
-    icon.style.color = c[3];
-    icon.style.background = c[4];
-    icon.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
-      c[5] +
-      '"/></svg>';
+    const logo = productLogos[item.product];
+    if (logo) {
+      icon.classList.add("has-logo");
+      const img = document.createElement("img");
+      img.src = "/release-review-assets/" + logo;
+      img.alt = item.product + " logo";
+      img.loading = "lazy";
+      img.decoding = "async";
+      icon.append(img);
+    } else {
+      icon.style.color = c[3];
+      icon.style.background = c[4];
+      icon.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
+        c[5] +
+        '"/></svg>';
+    }
     const copy = elem("div", "");
     copy.append(
       elem("small", "", item.product),

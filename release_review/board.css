@@ -306,13 +306,31 @@ h2 {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  width: 48px;
+  width: 120px;
   height: 48px;
   flex: none;
 }
 .icon svg {
   width: 26px;
   height: 26px;
+}
+.icon.has-logo {
+  background: #fff;
+  border: 1px solid #e3ebf5;
+  padding: 7px 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon.has-logo img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
 }
 .mini {
   margin-left: auto;
@@ -706,8 +724,11 @@ a {
     margin-top: 15px;
   }
   .icon {
-    width: 38px;
+    width: 84px;
     height: 38px;
+  }
+  .icon.has-logo {
+    padding: 5px 8px;
   }
   .panel {
     padding: 18px 15px 3px;
