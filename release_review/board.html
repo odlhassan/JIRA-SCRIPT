@@ -66,7 +66,11 @@
         <button class="link" id="reset">Clear filters</button>
       </div>
       <div id="history-summary" class="panel history-summary" hidden>
-        <div><strong id="lifetime"></strong></div>
+        <dl class="history-stats" aria-label="Release Review totals">
+          <div><dt>Features</dt><dd id="history-features"></dd></div>
+          <div><dt>Video demos</dt><dd id="history-demos"></dd></div>
+          <div><dt>Products</dt><dd id="history-products"></dd></div>
+        </dl>
         <button class="outline" id="history-film">
           Watch the period highlights
         </button>

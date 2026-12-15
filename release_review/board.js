@@ -153,13 +153,14 @@ async function loadBriefing() {
   $("products").textContent = new Set(
     meetingRows.map((row) => row.product),
   ).size;
-  $("lifetime").textContent =
-    rows.length +
-    " features · " +
-    rows.filter((row) => row.video_url).length +
-    " demos · " +
-    new Set(rows.map((row) => row.product)).size +
-    " products to date";
+  const numberFormat = new Intl.NumberFormat("en-GB");
+  $("history-features").textContent = numberFormat.format(rows.length);
+  $("history-demos").textContent = numberFormat.format(
+    rows.filter((row) => row.video_url).length,
+  );
+  $("history-products").textContent = numberFormat.format(
+    new Set(rows.map((row) => row.product)).size,
+  );
   meetingGroups.forEach((group) =>
     $("meeting").add(new Option(group.title, group.key)),
   );
@@ -426,13 +427,14 @@ async function loadBriefing() {
   }
   new ResizeObserver(paint).observe(canvas);
 
-  if (/^#feature-[a-f0-9]{32}$/.test(location.hash)) {
+  if (location.hash === "#history") {
+    showCatalog();
+  } else if (/^#feature-[a-f0-9]{32}$/.test(location.hash)) {
     const item = rows.find((row) => row.id === location.hash.slice(9));
     if (item) {
       showCatalog("", item.product);
       $("search").value = item.title;
       render();
-      if (item.video_url) openPlayer(item);
     }
   }
 }

@@ -235,11 +235,28 @@ async function main() {
     await expect(review.locator('#manage-review')).toBeHidden();
     const management = await review.request.get(fixture.url + '/release-review/manage', { maxRedirects: 0 });
     expect(management.status()).toBe(302);
-    await review.locator('#all').click();
+    await review.goto(fixture.url + '/release-review#history');
+    await review.reload();
+    await expect(review.getByRole('heading', { name: 'History and all features' })).toBeVisible();
+    await expect(review.locator('#history-features')).toHaveText('4');
+    await expect(review.locator('#history-demos')).toHaveText('0');
+    await expect(review.locator('#history-products')).toHaveText('3');
     await expect(review.locator('[data-meeting="older"] .row')).toHaveCount(4);
     await review.close();
     await testProductReleases(browser, fixture);
     await testManager(browser, fixture);
+    const deepLink = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const showcase = await (await deepLink.request.get(fixture.url + '/api/release-review/showcase')).json();
+    const item = showcase.features.find(feature => feature.video_url);
+    assert.ok(item);
+    await deepLink.goto(fixture.url + '/release-review#feature-' + item.id);
+    const card = deepLink.getByRole('button', { name: new RegExp(item.title) });
+    await expect(card).toBeVisible();
+    await expect(deepLink.locator('#modal')).toBeHidden();
+    assert.ok(await deepLink.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await card.click();
+    await expect(deepLink.locator('#modal')).toBeVisible();
+    await deepLink.close();
     console.log('Product Releases deep links and desktop and mobile Release Review manager workflows passed.');
   } finally {
     try {
