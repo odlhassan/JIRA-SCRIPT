@@ -61,6 +61,11 @@ nav {
   font-weight: 700;
   letter-spacing: -0.7px;
 }
+.brand-logo {
+  display: block;
+  height: 35px;
+  width: auto;
+}
 .logo {
   width: 37px;
   height: 37px;
@@ -752,6 +757,9 @@ a {
   .logo {
     width: 31px;
     height: 31px;
+  }
+  .brand-logo {
+    height: 28px;
   }
   .tools > * {
     width: 100%;

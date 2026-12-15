@@ -42,6 +42,7 @@ DECEMBER_BRIEFING = {
 ASSET_FILES = {
     "board.css", "board.js", "review.css", "review.js", "manage.js",
     "logo-digital-log.png", "logo-fintech-fuel.png", "logo-omnichat.png", "logo-omniconnect.png",
+    "logo-octopus-digital.png",
 }
 
 

@@ -157,7 +157,7 @@ class ReleaseReviewTests(unittest.TestCase):
         self.assertEqual(self.client.get(dated_path).status_code, 404)
 
     def test_product_logos_are_served_to_anonymous_visitors(self):
-        for name in ("logo-digital-log.png", "logo-fintech-fuel.png", "logo-omnichat.png", "logo-omniconnect.png"):
+        for name in ("logo-digital-log.png", "logo-fintech-fuel.png", "logo-omnichat.png", "logo-omniconnect.png", "logo-octopus-digital.png"):
             with self.client.get("/release-review-assets/" + name) as response:
                 self.assertEqual((response.status_code, response.mimetype), (200, "image/png"), name)
                 self.assertTrue(response.data.startswith(b"\x89PNG"), name)
