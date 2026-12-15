@@ -215,8 +215,13 @@ async function main() {
     browser = await chromium.launch({ channel: 'msedge' });
     const fixture = JSON.parse(line);
     const review = await browser.newPage();
-    await review.context().addCookies([{ name: 'epr_jira_session', value: fixture.sid, url: fixture.url }]);
     await review.goto(fixture.url + '/release-review');
+    await expect(review.locator('#total')).toHaveText('4');
+    await expect(review.locator('#product-count')).toHaveText('3');
+    await expect(review.locator('#achievements')).toBeVisible();
+    await expect(review.locator('#manage-review')).toBeHidden();
+    const management = await review.request.get(fixture.url + '/release-review/manage', { maxRedirects: 0 });
+    expect(management.status()).toBe(302);
     await expect(review.locator('#showcase-range')).toHaveText(/^1 SEPT\s*–\s*16 DEC 2026$/);
     await expect(review.locator('#to')).toHaveValue('2026-12-16');
     await review.getByRole('button', { name: 'Oct 2026' }).click();

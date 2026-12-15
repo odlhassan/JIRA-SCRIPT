@@ -66,7 +66,7 @@
     announce('upload-status', message, error);
   }
 
-  const visibilityLabels = {published: 'Published internally', public: 'Public', draft: 'Draft', archived: 'Archived'};
+  const visibilityLabels = {published: 'Published', public: 'Public', draft: 'Draft', archived: 'Archived'};
 
   function setBadge(badge, visibility) {
     badge.className = 'manager-badge';

@@ -56,7 +56,7 @@
           </label>
           <div class="manager-controls catalog-filters">
             <label>Product <select id="product-filter"><option value="">All products</option></select></label>
-            <label>Publication <select id="visibility-filter"><option value="">All statuses</option><option value="published">Published internally</option><option value="public">Public</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
+            <label>Publication <select id="visibility-filter"><option value="">All statuses</option><option value="published">Published</option><option value="public">Public</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
             <label>Video <select id="video-filter"><option value="">All features</option><option value="with">With video</option><option value="without">Without video</option></select></label>
           </div>
         </div>
@@ -94,9 +94,9 @@
             <label>Title <input name="title" required maxlength="240"></label>
             <div class="manager-controls details-fields">
               <label>Product <select name="product" required></select></label>
-              <label>Publication <select name="visibility" aria-describedby="publication-help"><option value="draft">Draft</option><option value="published">Published internally</option><option value="public">Public (anyone with the link)</option><option value="archived">Archived</option></select></label>
+              <label>Publication <select name="visibility" aria-describedby="publication-help"><option value="draft">Draft</option><option value="published">Published</option><option value="public">Public on Product Releases</option><option value="archived">Archived</option></select></label>
             </div>
-            <p id="publication-help" class="field-help">Published internally requires EPR sign-in. Public exposes the card and its recording to anyone with the link. Choose Public only for cleared material. Replacing a public video returns the feature to internal visibility.</p>
+            <p id="publication-help" class="field-help">Both published states share the card and recording on the signed-out R&amp;D Release Review. Public also lists the feature on the separate public Product Releases site. Use Draft or Archived to hide the feature from signed-out viewers. Replacing a Public video removes it from the public Product Releases site until approved again.</p>
             <label>Brief <textarea name="brief" required maxlength="1800" rows="3"></textarea></label>
             <label>Release date <input type="date" name="release_date" aria-describedby="release-date-help"></label>
             <p id="release-date-help" class="field-help">Assigns the feature and its video to a dated Product Releases page. Leave blank until the release date is confirmed.</p>

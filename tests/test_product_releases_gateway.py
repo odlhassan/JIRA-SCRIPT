@@ -54,6 +54,8 @@ class ProductReleasesGatewayTests(TestCase):
     def test_management_and_internal_media_are_not_proxied(self, upstream):
         paths = ("/release-review/manage", "/api/release-review/manage",
                  "/release-review-assets/poster.jpg", "/release-review-assets/manage.js",
+                 "/release-review-assets/showcase-poster.jpg", "/api/release-review/showcase",
+                 MEDIA.replace("/media/", "/showcase/media/"),
                  "/api/release-review/media/overview/" + "b" * 32)
         for path in paths:
             self.assertEqual(self.client.get(path).status_code, 404)

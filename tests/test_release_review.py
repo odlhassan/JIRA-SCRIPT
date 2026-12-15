@@ -101,9 +101,7 @@ class ReleaseReviewTests(unittest.TestCase):
                 self.assertIn(f"<title>{title}</title>", response.get_data(as_text=True))
                 if product is not None:
                     self.assertIn(f'data-product="{product}"', response.get_data(as_text=True))
-                    self.assertNotIn(b'EPR home', response.data)
-                else:
-                    self.assertIn(b'EPR home', response.data)
+                self.assertNotIn(b'EPR home', response.data)
         self.assertEqual(self.client.get("/product-releases/unknown").status_code, 404)
         self.assertEqual(self.client.get(ADMIN).status_code, 401)
 
@@ -201,6 +199,50 @@ class ReleaseReviewTests(unittest.TestCase):
         self.client.delete_cookie("epr_jira_session")
         self.assertEqual(self.client.get(public_video).status_code, 404)
         self.assertEqual(self.client.get(API).json["features"], [])
+
+    def test_showcase_exposes_published_review_and_media_without_a_session(self):
+        self.login()
+        admin = self.client.get(ADMIN).json["features"]
+        published, draft = admin
+        self.assertEqual(self.client.put(ADMIN + "/features/" + draft["id"],
+                         json=dict(draft, visibility="draft"), headers=ORIGIN).status_code, 200)
+
+        inventory_path = self.root / "data" / "inventory.json"
+        state = json.loads(inventory_path.read_text(encoding="utf8"))
+        media_dir = inventory_path.parent / "media"
+        media_dir.mkdir()
+        for feature_id, record, asset_id in (
+            (published["id"], state["features"][published["id"]], "1" * 32),
+            (draft["id"], state["features"][draft["id"]], "2" * 32),
+            ("overview", state, "3" * 32),
+        ):
+            record["overview" if feature_id == "overview" else "video"] = {
+                "id": asset_id, "provider": "app_service", "bytes": 10,
+            }
+            (media_dir / (asset_id + ".mp4")).write_bytes(b"0123456789")
+        inventory_path.write_text(json.dumps(state), encoding="utf8")
+        (inventory_path.parent / "poster.jpg").write_bytes(b"test poster")
+        self.client.delete_cookie("epr_jira_session")
+
+        showcase = self.client.get(API + "/showcase").json
+        self.assertEqual(len(showcase["products"]), 5)
+        self.assertFalse(showcase["can_manage"])
+        self.assertEqual([row["id"] for row in showcase["features"]], [published["id"]])
+        for url in (showcase["features"][0]["video_url"], showcase["overview_url"]):
+            with self.client.get(url, headers={"Range": "bytes=3-6"}) as response:
+                self.assertEqual((response.status_code, response.data, response.mimetype), (206, b"3456", "video/mp4"))
+        self.assertEqual(self.client.get(f"{API}/showcase/media/{draft['id']}/{'2' * 32}").status_code, 404)
+        self.assertEqual(self.client.get(f"{API}/showcase/media/{published['id']}/{'4' * 32}").status_code, 404)
+        with self.client.get("/release-review-assets/showcase-poster.jpg") as response:
+            self.assertEqual((response.status_code, response.data), (200, b"test poster"))
+        self.assertEqual(self.client.get(API).json["features"], [])
+        self.assertEqual(self.client.get(ADMIN).status_code, 401)
+        self.login()
+        self.assertEqual(self.client.put(ADMIN + "/features/" + published["id"],
+                         json=dict(published, visibility="archived"), headers=ORIGIN).status_code, 200)
+        self.client.delete_cookie("epr_jira_session")
+        self.assertEqual(self.client.get(API + "/showcase").json["features"], [])
+        self.assertEqual(self.client.get(showcase["features"][0]["video_url"]).status_code, 404)
 
     def test_seed_is_idempotent_and_archive_is_private(self):
         self.login()

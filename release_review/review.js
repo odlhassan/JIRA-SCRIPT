@@ -10,7 +10,7 @@ film.addEventListener('error', () => {
 });
 let data;
 try {
-  const response = await fetch('/api/release-review');
+  const response = await fetch(productReleases ? '/api/release-review' : '/api/release-review/showcase');
   if (!response.ok) throw new Error('Inventory unavailable');
   data = await response.json();
 } catch {
@@ -20,10 +20,10 @@ try {
 const rows = data.features.map(row => ({...row, name: row.title, dates: row.recorded_date_ranges}));
 const products = data.products;
 el('manage-review').hidden = !data.can_manage;
-if (!data.public_view && !productReleases) {
+if (!productReleases) {
   el('achievements').hidden = false;
   if (data.overview_url) {
-    film.poster = '/release-review-assets/poster.jpg';
+    film.poster = '/release-review-assets/showcase-poster.jpg';
     film.src = data.overview_url;
   } else {
     film.removeAttribute('controls');
@@ -32,10 +32,6 @@ if (!data.public_view && !productReleases) {
   }
 } else {
   el('achievements').style.display = 'none';
-  const intro = document.querySelector('.hero-intro');
-  if (intro && !productReleases) intro.replaceChildren(Object.assign(document.createElement('p'), {
-    textContent: 'Explore the latest feature demos from Octopus Digital.'
-  }));
 }
 const pauseOtherVideos = event => {
   document.querySelectorAll('video').forEach(video => {

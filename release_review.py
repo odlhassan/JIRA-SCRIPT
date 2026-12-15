@@ -214,13 +214,15 @@ def register_release_review(app, default_directory):
     def audit(actor, action, **fields):
         app.extensions["epr_audit"]("release_review_" + action, actor, **fields)
 
-    def viewer_feature(feature, management=False):
+    def viewer_feature(feature, management=False, showcase=False):
         keys = ("id", "product", "title", "brief", "recorded_date_ranges")
         result = {key: feature[key] for key in keys}
         result["release_date"] = feature.get("release_date")
         video = feature["video"]
         if video:
             prefix = "/api/release-review/manage/media" if management else "/api/release-review/media"
+            if showcase:
+                prefix = "/api/release-review/showcase/media"
             result["video_url"] = f"{prefix}/{feature['id']}/{video['id']}"
         if not video and not management and managed_local_file(feature.get("legacy_key")):
             result["video_url"] = f"/api/release-review/media/local/{feature['id']}"
@@ -280,6 +282,10 @@ def register_release_review(app, default_directory):
     def release_review_asset(name):
         if name == "manage.js":
             require_manager()
+        if name == "showcase-poster.jpg":
+            if not poster_path.is_file():
+                abort(404)
+            return send_file(poster_path)
         if name == "poster.jpg" and poster_path.is_file():
             require_viewer()
             return send_file(poster_path)
@@ -292,19 +298,23 @@ def register_release_review(app, default_directory):
         return [row for row in sorted_features(state) if row["visibility"] in scopes]
 
     @app.get("/api/release-review")
+    @app.get("/api/release-review/showcase")
     def release_review_inventory():
+        showcase = request.path == "/api/release-review/showcase"
         internal = is_internal_viewer()
+        full_review = showcase or internal
         with lock:
             state = inventory()
-            overview = state["overview"] if internal else None
-            overview_url = f"/api/release-review/media/overview/{overview['id']}" if overview else None
+            overview = state["overview"] if full_review else None
+            media_prefix = "/api/release-review/showcase/media" if showcase else "/api/release-review/media"
+            overview_url = f"{media_prefix}/overview/{overview['id']}" if overview else None
             if internal and not overview_url and local_preview and (managed_local_file("overview") or (Path(preview_dir) / "achievements.mp4").is_file()):
                 overview_url = "/api/release-review/media/local-overview"
-            rows = visible_features(state, internal)
-            products = PRODUCTS if internal else [p for p in PRODUCTS if any(f["product"] == p for f in rows)]
+            rows = visible_features(state, full_review)
+            products = PRODUCTS if full_review else [p for p in PRODUCTS if any(f["product"] == p for f in rows)]
             return jsonify(products=products, overview_url=overview_url, public_view=not internal,
                            can_manage=bool(getattr(g, "epr_user", {}).get("is_superadmin")),
-                           features=[viewer_feature(f) for f in rows])
+                           features=[viewer_feature(f, showcase=showcase) for f in rows])
 
     @app.get("/api/release-review/media/local-overview")
     @app.get("/api/release-review/media/local/<feature_id>")
@@ -327,20 +337,23 @@ def register_release_review(app, default_directory):
         return response
 
     @app.get("/api/release-review/media/<feature_id>/<asset_id>")
+    @app.get("/api/release-review/showcase/media/<feature_id>/<asset_id>")
     @app.get("/api/release-review/manage/media/<feature_id>/<asset_id>")
     def release_review_stream(feature_id, asset_id):
         management = request.path.startswith("/api/release-review/manage/")
         if management:
             require_manager()
-        internal = is_internal_viewer()
+        showcase = request.path.startswith("/api/release-review/showcase/media/")
+        full_review = showcase or is_internal_viewer()
         with lock:
             feature, video = target(inventory(), feature_id)
         if not video or video["id"] != asset_id:
             abort(404)
         if not management:
             if feature is None:
-                require_viewer()
-            elif feature["visibility"] not in (("public", "published") if internal else ("public",)):
+                if not full_review:
+                    abort(404)
+            elif feature["visibility"] not in (("public", "published") if full_review else ("public",)):
                 abort(404)
         if video.get("provider") == "app_service":
             source = disk_media / f"{video['id']}.mp4"

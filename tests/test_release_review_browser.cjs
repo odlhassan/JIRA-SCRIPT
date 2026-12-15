@@ -102,7 +102,7 @@ async function playAndSeek(page, time) {
 
 async function playAndSeekAfterLoad(page, time) {
   const response = page.waitForResponse(reply =>
-    reply.url().includes('/api/release-review/media/') && reply.status() === 206,
+    /\/api\/release-review\/(?:showcase\/)?media\//.test(reply.url()) && reply.status() === 206,
   { timeout: 15000 });
   await Promise.all([
     openReview(page).then(() => playAndSeek(page, time)),
