@@ -279,6 +279,13 @@ async function main() {
     assert.ok(await deepLink.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await card.click();
     await expect(deepLink.locator('#modal')).toBeVisible();
+    await expect(deepLink).toHaveURL(new RegExp("#modal-" + item.id + "$"));
+    await expect(deepLink.getByRole('button', {name: 'Copy modal link'})).toBeVisible();
+    await deepLink.reload();
+    await expect(deepLink.locator('#modal')).toBeVisible();
+    await deepLink.keyboard.press('Escape');
+    await expect(deepLink.locator('#modal')).toBeHidden();
+    await expect(deepLink).toHaveURL(/release-review$/);
     await deepLink.close();
     console.log('Product Releases deep links and desktop and mobile Release Review manager workflows passed.');
   } finally {

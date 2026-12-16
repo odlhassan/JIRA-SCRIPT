@@ -377,6 +377,7 @@ async function loadBriefing() {
   const modal = $("modal"),
     video = document.querySelector("video");
   let index = -1;
+  let returnHash = "";
   function openPlayer(item, i = -1) {
     index = i;
     modal.className = i >= 0 ? "present" : "";
@@ -390,23 +391,26 @@ async function loadBriefing() {
     $("next").textContent = i === sequence.length - 1 ? "Finish" : "Next →";
     $("manual").hidden = true;
     $("copy").textContent = "Copy video link";
-    $("copy").onclick = async () => {
-      const link = new URL(
-        item.id ? "/release-review/watch/" + item.id : item.video_url,
-        location.origin,
-      ).href;
-      try {
-        await navigator.clipboard.writeText(link);
-        $("copy").textContent = "Link copied";
-      } catch {
-        $("manual").value = link;
-        $("manual").hidden = false;
-        $("manual").select();
-      }
-    };
+    const hash = "#modal-" + (item.id || "highlights");
+    if (!modal.open) returnHash = location.hash.startsWith("#modal-") ? "" : location.hash;
+    history.replaceState(history.state, "", hash);
+    $("copy-modal").textContent = "Copy modal link";
+    $("copy-modal").onclick = () => copyLink($("copy-modal"), new URL("/release-review" + hash, originURL).href);
+    const videoLink = new URL(item.id ? "/release-review/watch/" + item.id : item.video_url, originURL);
+    $("copy").onclick = () => copyLink($("copy"), videoLink.href);
     if (!modal.open) modal.showModal();
     video.src = $("direct").href = originURL + item.video_url;
     video.play().catch(() => {});
+  }
+  async function copyLink(button, link) {
+    try {
+      await navigator.clipboard.writeText(link);
+      button.textContent = "Link copied";
+    } catch {
+      $("manual").value = link;
+      $("manual").hidden = false;
+      $("manual").select();
+    }
   }
   video.onerror = () => {
     if (modal.open && video.hasAttribute("src")) $("error").hidden = false;
@@ -423,6 +427,7 @@ async function loadBriefing() {
   };
   $("close").onclick = () => modal.close();
   modal.onclose = () => {
+    history.replaceState(history.state, "", location.pathname + location.search + returnHash);
     video.pause();
     video.removeAttribute("src");
     video.load();
@@ -596,6 +601,14 @@ async function loadBriefing() {
     document.addEventListener("visibilitychange", refreshWave);
     modal.addEventListener("close", refreshWave);
   }
+  function openLinkedModal() {
+    if (!location.hash.startsWith("#modal-")) return;
+    const key = location.hash.slice(7);
+    const item = key === "highlights" ? film : stories.find(row => row.id === key) || rows.find(row => row.id === key);
+    if (item?.video_url) openPlayer(item);
+  }
+  window.addEventListener("hashchange", openLinkedModal);
+  openLinkedModal();
   if (location.hash === "#history") {
     showCatalog();
   } else if (/^#feature-[a-f0-9]{32}$/.test(location.hash)) {

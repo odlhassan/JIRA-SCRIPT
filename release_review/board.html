@@ -127,15 +127,16 @@
     <dialog id="modal" aria-labelledby="caption">
       <div class="inner">
         <div class="flex">
-          <span id="label" class="over"></span
-          ><button id="close" class="close" aria-label="Close">×</button>
+          <span id="label" class="over"></span>
+          <button id="copy-modal" class="link">Copy modal link</button>
+          <button id="close" class="close" aria-label="Close">×</button>
         </div>
         <h2 id="caption"></h2>
         <p id="detail"></p>
       </div>
       <div class="share">
         <button id="copy" class="link">Copy video link</button
-        ><input id="manual" hidden readonly aria-label="Video link" />
+        ><input id="manual" hidden readonly aria-label="Link to copy" />
       </div>
       <video controls playsinline></video>
       <div class="error" hidden id="error">

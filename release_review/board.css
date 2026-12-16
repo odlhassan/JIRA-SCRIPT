@@ -233,6 +233,9 @@ video {
 .foot {
   padding: 15px 32px;
 }
+#copy-modal {
+  margin-left: auto;
+}
 .close {
   font-size: 28px;
   line-height: 1;
