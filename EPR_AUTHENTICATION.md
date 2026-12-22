@@ -111,3 +111,7 @@ $env:EPR_AUTH_ENABLED='1'
 Open `http://127.0.0.1:3121/employee_capacity_utilization_report.html` and expect login. Without local OAuth configuration, Continue is disabled with an explanation. API/browser tests use temporary identities and mock Jira writes. Production checks must verify anonymous denial and Hassan's existing Admin session without submitting another worklog.
 
 Release Review allows signed-out GET and HEAD requests for the board assets and published showcase. The manager page, catalog edits and IPP meeting assignments require the EPR superadmin.
+
+## Password-protected ISO review
+
+GET and HEAD at /reports/iso-alignment serve only the encrypted iso_review.html shell. Use the complete privately distributed link and report password in a current browser over HTTPS. No EPR identity is required. The URL fragment and password are processed locally and do not belong in Git or server logs. Do not add the full link to navigation. The hosted snapshot uses Web Crypto PBKDF2-SHA256 (600,000 iterations, 16-byte salt) with the password followed by the random fragment, then AES-256-GCM with a 12-byte IV. The payload is salt, IV, ciphertext and tag in base64. For rotation, regenerate with a fresh fragment, salt and IV and replace the encrypted artifact. To withdraw access, remove this endpoint and its read exception. Previously downloaded copies cannot be recalled.

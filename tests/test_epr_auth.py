@@ -39,6 +39,22 @@ class EprAuthTests(unittest.TestCase):
         self.client.set_cookie('epr_jira_session',sid)
         return sid
 
+    def test_iso_review_only_serves_locked_document(self):
+        path = '/reports/iso-alignment'
+        with self.client.get(path) as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('no-store', response.headers['Cache-Control'])
+            self.assertIn('noindex', response.headers['X-Robots-Tag'])
+            self.assertEqual(response.headers['Referrer-Policy'], 'no-referrer')
+            self.assertIn("frame-ancestors 'none'", response.headers['Content-Security-Policy'])
+            self.assertIn(b'crypto.subtle.decrypt', response.data)
+            self.assertNotIn(b'OmniConnect', response.data)
+        with self.client.head(path) as response:
+            self.assertEqual(response.status_code, 200)
+        for url in [path + '/private', '/iso_review.html', '/reports/other']:
+            self.assertEqual(self.client.get(url).status_code, 302)
+        self.assertNotEqual(self.client.post(path).status_code, 200)
+
     def test_anonymous_api_and_direct_files_require_login(self):
         self.assertEqual(self.client.get('/report.html').status_code,302)
         self.assertIn('/login?next=',self.client.get('/report.html').location)

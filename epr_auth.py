@@ -197,6 +197,9 @@ def register_epr_auth(app, oauth_directory: Path, report_files):
     def protect_epr():
         if not enabled or request.path in public:
             return None
+        # Only this endpoint returns the encrypted, self-contained report.
+        if request.endpoint == 'iso_alignment' and request.method in ('GET', 'HEAD'):
+            return None
         user = current_user()
         if public_release_read(request.path, request.method):
             if user and user['active'] and user['approved']:
@@ -226,6 +229,17 @@ def register_epr_auth(app, oauth_directory: Path, report_files):
             user = getattr(g, 'epr_user', None)
             if user and request.method not in ('GET', 'HEAD', 'OPTIONS'):
                 audit('request', user['account_id'], path=request.path, method=request.method, status=response.status_code)
+        return response
+
+    @app.get('/reports/iso-alignment')
+    def iso_alignment():
+        response = send_file(assets / 'iso_review.html', conditional=False)
+        response.headers.update({
+            'X-Robots-Tag': 'noindex, nofollow, noarchive',
+            'Referrer-Policy': 'no-referrer',
+            'Cache-Control': 'private, no-store',
+            'Content-Security-Policy': "default-src 'none'; frame-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+        })
         return response
 
     @app.get('/healthz')
