@@ -90,6 +90,17 @@ class ReleaseReviewTests(unittest.TestCase):
             self.assertTrue(response.cache_control.no_store)
         self.assertEqual(self.client.post(ADMIN + "/features", json={}).status_code, 403)
 
+    def test_public_theme_uses_gateway_assets(self):
+        for slug in ("fintech-fuel", "omnichat", "omnidocs", "omniconnect", "omniprocess", "digital-log"):
+            with self.client.get("/product-releases/" + slug) as page:
+                self.assertIn(b"Product <span>Releases</span>", page.data)
+                self.assertNotIn(b"preview.js", page.data)
+        for name, marker in (("review.css", b"data:image/png;base64,"), ("review.js", b"sea-burst")):
+            url = "/release-review-assets/" + name
+            with self.client.get(url) as response:
+                self.assertIn(marker, response.data)
+                self.assertEqual(self.client.get(url, headers={"If-None-Match":response.headers["ETag"]}).status_code, 304)
+
     def test_product_releases_uses_shared_viewer_and_validates_product_slug(self):
         for path, title, product in (
             ("/release-review", "R&amp;D Release Review", None),

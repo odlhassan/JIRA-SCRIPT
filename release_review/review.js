@@ -110,19 +110,31 @@ function renderProductReleases() {
   const formatDate = value => dateFormat.format(new Date(value + 'T00:00:00Z'));
   const datedRows = rows.filter(row => row.release_date);
   const selected = datedRows.filter(row => (!product || row.product === product) && (!date || row.release_date === date));
-  const available = new Set(products);
+  const marks = new Map([['','all'],['Fintech Fuel','fintech-fuel'],['Digital Log','digital-log'],
+    ['OmniChat','omnichat'],['OmniConnect','omniconnect'],['OmniDocs','omnidocs'],['OmniProcess','omniprocess']]);
+  function mark(name) {
+    const box = create('span', undefined, 'product-mark ' + (marks.get(name) || 'all'));
+    box.setAttribute('aria-hidden','true');
+    const image = create('img');
+    image.alt = '';
+    box.append(image);
+    return box;
+  }
+  const available = new Set([...marks.keys(), ...products]);
+  available.delete('');
   if (product) available.add(product);
   for (const name of ['', ...available]) {
     const link = create('a', undefined, 'release-product-link');
     link.href = productPath(name);
     if (name === product) link.setAttribute('aria-current', date ? 'location' : 'page');
     const count = datedRows.filter(row => !name || row.product === name).length;
-    link.append(create('span', name || 'All products'), create('span', count));
+    link.append(mark(name), create('span', name || 'All products', 'product-name'), create('span', count, 'product-total'));
     el('products').append(link);
   }
   el('total').textContent = selected.length;
   el('democount').textContent = selected.filter(row => row.video_url).length;
-  el('product-count').textContent = new Set(selected.map(row => row.product)).size;
+  el('product-count').textContent = product ? 1 : available.size;
+  if (product) el('product-count').nextElementSibling.textContent = 'Product';
   el('inventory-title').textContent = date ? product + ' · ' + formatDate(date) : product || 'All products';
   if (date) {
     const back = create('a', 'All ' + product + ' releases', 'release-back');
@@ -155,6 +167,7 @@ function renderProductReleases() {
         const heading = create('h3', undefined, 'group-title');
         const link = create('a', (product ? '' : release.product + ' · ') + formatDate(release.release_date));
         link.href = productPath(release.product) + '/' + release.release_date;
+        link.prepend(mark(release.product));
         heading.append(link);
         section.append(heading);
       }

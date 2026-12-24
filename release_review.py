@@ -1,6 +1,8 @@
 """R&D Release Review with EPR authorization and private, versioned MP4 assets."""
 
 from datetime import date
+from base64 import b64encode
+from functools import lru_cache
 from hashlib import file_digest
 import json
 import os
@@ -19,6 +21,20 @@ from jira_oauth import save_private
 from release_review_sharepoint import SharePointMedia, SharePointMediaError
 
 ASSETS = Path(__file__).with_name("release_review")
+# The read-only gateway forwards only review.css and review.js. Keep its allowlist unchanged.
+@lru_cache(maxsize=2)
+def viewer_bundle(name):
+    original = (ASSETS / name).read_bytes()
+    if name == "review.js":
+        return original + b"\n;if(document.body.dataset.productReleases==='true'){\n" + (ASSETS / "sea.bundle.js").read_bytes() + b"\n}"
+    def embed(match):
+        path = ASSETS / match[1]
+        mime = "image/svg+xml" if path.suffix == ".svg" else "image/png"
+        return "url(data:" + mime + ";base64," + b64encode(path.read_bytes()).decode("ascii") + ")"
+    theme = (ASSETS / "products.css").read_text(encoding="utf-8")
+    return original + b"\n" + re.sub(r"url\(([a-z0-9-]+\.(?:png|svg))\)", embed, theme).encode("utf-8")
+
+
 PRODUCTS = ("OmniConnect", "Fintech Fuel", "Digital Log", "OmniChat", "OmniDocs", "OmniProcess")
 PRODUCT_BY_SLUG = {product.lower().replace(" ", "-"): product for product in PRODUCTS}
 CHUNK_BYTES = 4 * 1024 * 1024
@@ -334,6 +350,11 @@ def register_release_review(app, default_directory):
             return send_file(poster_path)
         if name not in ASSET_FILES:
             abort(404)
+        if name in ("review.css", "review.js"):
+            response = Response(viewer_bundle(name), mimetype="text/css" if name.endswith(".css") else "application/javascript")
+            response.cache_control.no_cache = True
+            response.add_etag()
+            return response.make_conditional(request)
         return send_file(ASSETS / name)
 
     def visible_features(state, internal):

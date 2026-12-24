@@ -1,0 +1,61 @@
+body[data-product-releases=true]{background:#f5f9fc;color:#0b2b47;font-family:"Segoe UI Variable","Segoe UI",sans-serif;--ink:#092945;--cobalt:#006aa3;--line:#d6e5ed}
+body[data-product-releases=true] .brand{display:block;background:url(logo-octopus-digital.png) left center/contain no-repeat;height:36px;max-width:155px}
+body[data-product-releases=true] .brand>*{visibility:hidden}
+body[data-product-releases=true] .asidefoot,body[data-product-releases=true] main header .preview span{display:none}
+body[data-product-releases=true] main header{border-color:#dce8ef;color:#547084}
+body[data-product-releases=true] header b,body[data-product-releases=true] nav h2,body[data-product-releases=true] .eyebrow{color:#006da4}
+body[data-product-releases=true] nav .release-product-link[aria-current]{background:#092c4b;color:white;border-radius:9px}
+body[data-product-releases=true] nav .release-product-link[aria-current] span:last-child{color:#ace8ff}
+body[data-product-releases=true] nav .release-product-link:hover:not([aria-current]){background:#e2f2fa}
+body[data-product-releases=true] main .hero{border:1px solid #d5e9f3;border-radius:18px;overflow:hidden;background:linear-gradient(112deg,white 8%,#e5f6ff);padding:clamp(22px,3vw,46px)}
+body[data-product-releases=true] .hero:after{content:"";position:absolute;inset:0;z-index:-1;background:url(wave.svg) right bottom/100% 100% no-repeat;pointer-events:none}
+body[data-product-releases=true] .hero h1{font:700 clamp(38px,5vw,84px)/1.07 "Segoe UI Variable","Segoe UI",sans-serif;letter-spacing:-.065em;color:#092946}
+body[data-product-releases=true] .hero h1 span{color:#006ca8}
+body[data-product-releases=true] .hero-intro{display:block;margin:15px 0 24px}
+body[data-product-releases=true] .hero-intro p:first-child{font-size:clamp(16px,1.2vw,20px);line-height:1.45;letter-spacing:0;color:#36546c;font-weight:400;max-width:54%}
+body[data-product-releases=true] .hero .metrics{display:flex;flex-wrap:wrap;gap:12px 22px;border:none;padding:0;max-width:65%}
+body[data-product-releases=true] .hero .metrics>div{display:flex;align-items:baseline;gap:6px;padding:0;border:0}
+body[data-product-releases=true] .hero .metrics strong{font-size:24px;color:#092946;letter-spacing:-.03em}
+body[data-product-releases=true] .hero .metrics span{color:#244760;font-size:16px}
+body[data-product-releases=true] .inventory{margin-top:32px}
+body[data-product-releases=true] .search,body[data-product-releases=true] #reset,body[data-product-releases=true] .feature-card{border-color:#d3e3ec;border-radius:10px;background:white}
+body[data-product-releases=true] #reset,body[data-product-releases=true] .video-copy{color:#00679b;font-weight:600}
+body[data-product-releases=true] .dated-release .group-title a{color:#006797;text-decoration:none}
+body[data-product-releases=true] .group-title a:hover{text-decoration:underline}
+body[data-product-releases=true] .feature-card{box-shadow:0 5px 18px #0928450a;overflow:hidden;border-radius:14px}
+body[data-product-releases=true] .feature-card video{background:#092946}
+body[data-product-releases=true] .feature-card-body{padding:19px}
+body[data-product-releases=true] .feature-card-body h4{font-size:19px;color:#092946;margin:0}
+body[data-product-releases=true] .feature-card-body p{line-height:1.55;color:#415b70}
+@media(max-width:1050px){body[data-product-releases=true] .hero:after{background-size:76% 85%}body[data-product-releases=true] .hero .metrics{max-width:68%;gap:10px}body[data-product-releases=true] .hero .metrics span{font-size:14px}}
+@media(max-width:680px){body[data-product-releases=true] .brand{height:26px;margin-bottom:12px}body[data-product-releases=true] .hero:after{background-size:100% 60px}body[data-product-releases=true] main .hero{padding:22px 15px 56px}body[data-product-releases=true] .hero-intro p:first-child,body[data-product-releases=true] .hero .metrics{max-width:100%}body[data-product-releases=true] .hero .metrics{display:grid;grid-template-columns:1.4fr 1fr 1fr}body[data-product-releases=true] .hero .metrics>div{display:block}body[data-product-releases=true] .hero .metrics span{font-size:13px}body[data-product-releases=true] .hero h1{font-size:clamp(28px,8vw,42px)}}
+body[data-product-releases=true] .brand{padding:0;margin-bottom:36px;width:100%}@media(max-width:680px){body[data-product-releases=true] .brand{margin-bottom:12px}}
+body[data-product-releases=true] .hero .release-sea{display:block;position:absolute;right:0;bottom:0;width:57%;height:100%;z-index:-1}
+body[data-product-releases=true] .hero.sea-ready:after{display:none}
+@media(max-width:1050px){body[data-product-releases=true] .hero .release-sea{width:49%;height:90%}}
+@media(max-width:680px){body[data-product-releases=true] .hero .release-sea{width:100%;height:62px}}
+@media(prefers-reduced-motion:reduce){body[data-product-releases=true] .hero .release-sea{display:none}}
+body[data-product-releases=true] .hero.sea-hover:not(.sea-burst){cursor:pointer}
+
+body[data-product-releases=true] .product-mark{width:29px;height:29px;display:inline-grid;place-items:center;flex:none;overflow:hidden;border-radius:7px;background:white;position:relative;vertical-align:middle}
+body[data-product-releases=true] .product-mark img{display:block;max-width:22px;max-height:22px}
+body[data-product-releases=true] .product-mark.omnidocs img,body[data-product-releases=true] .product-mark.omniconnect img,body[data-product-releases=true] .product-mark.digital-log img{position:absolute;max-width:none;max-height:none;width:auto}
+body[data-product-releases=true] .product-mark.omnidocs img{height:23px;left:2px}
+body[data-product-releases=true] .product-mark.digital-log img{height:36px;top:4px}
+body[data-product-releases=true] .product-mark.omniconnect img{height:38px;left:-3px}
+body[data-product-releases=true] #products .release-product-link{display:flex;gap:8px;align-items:center;padding:9px 8px;min-height:46px}
+body[data-product-releases=true] .product-name{flex:1;white-space:nowrap;font-size:14px;font-weight:550}
+body[data-product-releases=true] .product-total{font-size:13px;font-weight:600}
+body[data-product-releases=true] .dated-release .group-title a{display:inline-flex;align-items:center;gap:9px}
+body[data-product-releases=true] .empty-release{padding:22px 0;color:#405e76}
+@media(min-width:681px) and (max-width:980px){body[data-product-releases=true] #products .release-product-link{gap:5px;padding:8px 4px}body[data-product-releases=true] .product-name{font-size:13px}}
+@media(max-width:680px){body[data-product-releases=true] #products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}body[data-product-releases=true] #products .release-product-link{margin:0;padding:5px;gap:5px;min-height:38px}body[data-product-releases=true] .product-name{font-size:13px}body[data-product-releases=true] #products .release-product-link:first-child{grid-column:1/-1}}
+@media(max-width:355px){body[data-product-releases=true] #products{display:flex;overflow:auto}}
+
+body[data-product-releases=true] .product-mark.all img{content:url(all.svg)}
+body[data-product-releases=true] .product-mark.digital-log img{content:url(logo-digital-log.png)}
+body[data-product-releases=true] .product-mark.fintech-fuel img{content:url(logo-fintech-fuel.png)}
+body[data-product-releases=true] .product-mark.omnichat img{content:url(logo-omnichat.png)}
+body[data-product-releases=true] .product-mark.omniconnect img{content:url(logo-omniconnect.png)}
+body[data-product-releases=true] .product-mark.omnidocs img{content:url(omnidocs.png)}
+body[data-product-releases=true] .product-mark.omniprocess img{content:url(omniprocess.svg)}

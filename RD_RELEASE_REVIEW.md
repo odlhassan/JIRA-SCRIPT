@@ -74,3 +74,8 @@ Anyone with the /release-review link can read the published catalog, watch demos
 In Manage features, choose IPP meeting date under Details and save. The IPP meeting filter finds dated or older rows. This optional inventory.json field (ipp_meeting_date, ISO calendar date or null) is independent of release and recorded dates. An explicit blank moves a feature to Older IPP meetings. Legacy clients that omit the field preserve the assignment. Thirteen existing IDs default to 16 December 2026 until edited. A new published entry with 2027-01-05 becomes part of the 5 January briefing and moves December to History. Drafts and archived entries stay restricted. Superadmin access is required to edit.
 
 Copy modal link beside Close opens the recording dialog with its feature brief. Copy video link above the player shares the recording.
+
+### Product Releases theme
+
+The viewer keeps its original product and dated URLs, API visibility rules, search and video actions. All six product links stay visible even without releases. OmniProcess uses a temporary workflow symbol. The gateway allows review.css and review.js only. The origin combines those files with products.css, local artwork and the guarded Three.js bundle, with conditional caching. Restart the process after asset edits. The public template has no preview controls. Hover gently ripples the header and a click disperses the wave for 3.25 seconds. Reduced motion and non-WebGL devices keep the SVG.
+To rebuild sea.bundle.js from release_review/ in a development environment with three@0.181.2 installed, run npx --yes esbuild@0.25.12 sea.js --bundle --minify --outfile=sea.bundle.js. Commit the compiled file alongside the source and Three license.
