@@ -1,14 +1,14 @@
 """Isolated authenticated developer workflow survey. No existing EPR reports are changed."""
 from contextlib import contextmanager
 from collections import Counter
-from datetime import datetime, timezone
 from functools import wraps
+from io import BytesIO
 import hashlib
 import hmac
-from html import escape
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 from threading import RLock
 
@@ -20,8 +20,13 @@ ASSET = '/developer-workflow-survey/hero-illustration.svg'
 STATUS = '/api/developer-workflow-survey/status'
 SUBMIT = '/api/developer-workflow-survey/submit'
 RESULTS = '/api/admin/developer-workflow-survey/results'
+DASHBOARD = '/api/admin/developer-workflow-survey/dashboard'
+PROFILE = '/api/admin/developer-workflow-survey/profile'
+RESPONSES_XLSX = '/api/admin/developer-workflow-survey/responses.xlsx'
+SUMMARY_PDF = '/api/admin/developer-workflow-survey/summary.pdf'
 ADMIN_PAGE = '/settings/developer-workflow-survey-results'
 MAX_BODY = 16_384
+OWNER_SHARING = 'owner-v1'
 _lock = RLock()
 
 @contextmanager
@@ -66,6 +71,50 @@ def _account_key(directory, account_id):
 
 def _allowed_options(q):
     return [o['label'] if isinstance(o, dict) else o for o in q['options']]
+
+def _survey_json():
+    if not request.is_json:
+        raise ValueError('Expected JSON.')
+    if request.content_length is not None and request.content_length > MAX_BODY:
+        raise OverflowError('Request is too large.')
+    raw = request.stream.read(MAX_BODY + 1)
+    if len(raw) > MAX_BODY:
+        raise OverflowError('Request is too large.')
+    body = json.loads(raw)
+    if not isinstance(body, dict):
+        raise ValueError('Expected a JSON object.')
+    return body
+
+def _senior_years():
+    values = request.args.getlist('senior_years') or ['5']
+    if len(values) != 1 or not re.fullmatch(r'[0-9]{1,2}', values[0]):
+        raise ValueError('Senior threshold must be a whole number from 1 to 50.')
+    value = int(values[0])
+    if not 1 <= value <= 50:
+        raise ValueError('Senior threshold must be a whole number from 1 to 50.')
+    return value
+
+def _share_response(row, user):
+    row['owner_sharing'] = {
+        'consent': OWNER_SHARING,
+        'id': secrets.token_hex(16),
+        'name': user.get('display_name') or 'EPR respondent',
+        'years': None,
+        'lead': False,
+    }
+
+def _shared_profile(row):
+    profile = row.get('owner_sharing')
+    if isinstance(profile, dict) and profile.get('consent') == OWNER_SHARING:
+        return profile
+    return None
+
+def _experience_group(years, lead, senior_years):
+    if lead:
+        return 'lead'
+    if years is None:
+        return 'unknown'
+    return 'senior' if years >= senior_years else 'junior'
 
 def validate_answers(questions, body):
     if not isinstance(body, dict) or set(body) != {'answers'} or not isinstance(body['answers'], list):
@@ -134,6 +183,13 @@ def register_developer_survey(app, directory, assets):
             raise ValueError('Invalid private survey store.')
         return value
 
+    @app.after_request
+    def developer_survey_no_store(response):
+        if request.path in (PAGE, ASSET, STATUS, SUBMIT, RESULTS, DASHBOARD, PROFILE,
+                            RESPONSES_XLSX, SUMMARY_PDF, ADMIN_PAGE):
+            response.headers['Cache-Control'] = 'no-store, private'
+        return response
+
     @app.get(PAGE)
     @active_user()
     def developer_survey_page(user):
@@ -152,40 +208,62 @@ def register_developer_survey(app, directory, assets):
         try:
             with store_lock(directory):
                 key=_account_key(directory,user['account_id'])
-                return jsonify(submitted=key in read_responses())
-        except (OSError,ValueError):
+                row = read_responses().get(key)
+                shared = row is not None and _shared_profile(row) is not None
+                data = {'submitted': row is not None, 'shared': shared,
+                        'sharing_token': user.get('csrf_token', '')}
+                if row is not None and not shared and request.args.get('review') == 'own':
+                    data['answers'] = validate_answers(questions, {'answers': row['answers']})
+                return jsonify(data)
+        except (OSError, ValueError, KeyError, TypeError):
             return jsonify(error='Survey storage unavailable.'),503
 
     @app.post(SUBMIT)
     @active_user()
     def developer_survey_submit(user):
-        # EPR auth's before_request already validates active/approved user and same-origin/CSRF.
-        if not request.is_json:
-            return jsonify(error='Expected JSON response.'),400
-        if request.content_length is not None and request.content_length>MAX_BODY:
-            return jsonify(error='Response is too large.'),413
         try:
-            raw=request.stream.read(MAX_BODY+1)
-            if len(raw)>MAX_BODY:
-                return jsonify(error='Response is too large.'),413
-            answers=validate_answers(questions,json.loads(raw))
-        except (ValueError,UnicodeError):
+            body = _survey_json()
+            share = 'sharing' in body
+            if share and body.pop('sharing') != OWNER_SHARING:
+                raise ValueError('Invalid sharing preference.')
+            # Explicit opt-in also requires the current session token. An older page's token
+            # cannot authorize sharing after the browser signs in to a different account.
+            if share:
+                token = user.get('csrf_token', '')
+                supplied = request.headers.get('X-EPR-CSRF', '')
+                if not token or not hmac.compare_digest(token.encode(), supplied.encode()):
+                    return jsonify(error='Refresh the survey before sharing your response.'),403
+            share_saved = share and not body
+            answers = None if share_saved else validate_answers(questions, body)
+        except OverflowError:
+            return jsonify(error='Response is too large.'),413
+        except (ValueError, RecursionError):
             return jsonify(error='Invalid response. Answer every question using the offered options.'),400
         try:
             with store_lock(directory):
                 key=_account_key(directory,user['account_id'])
                 responses=read_responses()
+                if share_saved:
+                    row = responses.get(key)
+                    if row is None:
+                        return jsonify(error='No saved response to share.'),404
+                    if _shared_profile(row) is None:
+                        validate_answers(questions, {'answers': row['answers']})
+                        _share_response(row, user)
+                        save_private(directory/'responses.json', responses)
+                    return jsonify(ok=True, shared=True)
                 if key in responses:
                     return jsonify(error='A response is already recorded.'),409
-                responses[key]={'answers':answers,'version':1}
+                row = {'answers': answers, 'version': 1}
+                if share:
+                    _share_response(row, user)
+                responses[key] = row
                 save_private(directory/'responses.json',responses)
-                return jsonify(ok=True),201
-        except (OSError,ValueError):
+                return jsonify(ok=True, shared=share),201
+        except (OSError, ValueError, KeyError, TypeError):
             return jsonify(error='Survey storage unavailable.'),503
 
-    def aggregate():
-        with store_lock(directory):
-            responses=read_responses()
+    def aggregate(responses):
         counts={q['id']:Counter() for q in questions}
         for row in responses.values():
             for a in row['answers']:
@@ -200,16 +278,99 @@ def register_developer_survey(app, directory, assets):
     @active_user(admin=True)
     def developer_survey_results(user):
         try:
-            return jsonify(aggregate())
+            with store_lock(directory):
+                responses = read_responses()
+            return jsonify(aggregate(responses))
         except (OSError,ValueError,KeyError,TypeError):
             return jsonify(error='Survey storage unavailable.'),503
+
+    def dashboard(senior_years):
+        with store_lock(directory):
+            responses = read_responses()
+        data = aggregate(responses)
+        shared = []
+        for row in responses.values():
+            profile = _shared_profile(row)
+            if profile is None:
+                continue
+            years, lead = profile['years'], profile['lead']
+            shared.append({'id': profile['id'], 'name': profile['name'], 'years': years,
+                           'lead': lead, 'group': _experience_group(years, lead, senior_years),
+                           'answers': validate_answers(questions, {'answers': row['answers']})})
+        return {'response_count': data['response_count'], 'private_count': len(responses) - len(shared),
+                'senior_years': senior_years, 'questions': data['questions'], 'responses': shared}
+
+    @app.get(DASHBOARD)
+    @active_user(admin=True)
+    def developer_survey_dashboard(user):
+        try:
+            senior_years = _senior_years()
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+        try:
+            return jsonify(dashboard(senior_years))
+        except (OSError, ValueError, KeyError, TypeError):
+            return jsonify(error='Survey storage unavailable.'),503
+
+    @app.post(PROFILE)
+    @active_user(admin=True)
+    def developer_survey_profile(user):
+        try:
+            body = _survey_json()
+            if set(body) != {'id', 'years', 'lead'}:
+                raise ValueError('Expected a response ID, years and lead selection.')
+            response_id, years, lead = body['id'], body['years'], body['lead']
+            if not isinstance(response_id, str) or not re.fullmatch(r'[a-f0-9]{32}', response_id):
+                raise ValueError('Invalid response ID.')
+            if years is not None and (type(years) not in (int, float) or not 0 <= years <= 70):
+                raise ValueError('Years must be a number from 0 to 70 or blank.')
+            if not isinstance(lead, bool):
+                raise ValueError('Lead selection must be true or false.')
+        except OverflowError:
+            return jsonify(error='Request is too large.'),413
+        except (ValueError, RecursionError) as exc:
+            return jsonify(error=str(exc)),400
+        try:
+            with store_lock(directory):
+                responses = read_responses()
+                for row in responses.values():
+                    profile = _shared_profile(row)
+                    if profile is not None and profile['id'] == response_id:
+                        profile.update(years=years, lead=lead)
+                        save_private(directory/'responses.json', responses)
+                        return jsonify(ok=True)
+            return jsonify(error='Shared response not found.'),404
+        except (OSError, ValueError, KeyError, TypeError):
+            return jsonify(error='Survey storage unavailable.'),503
+
+    def export_results(filename, mimetype, build):
+        try:
+            senior_years = _senior_years()
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+        try:
+            contents = build(dashboard(senior_years))
+        except (OSError, ValueError, KeyError, TypeError):
+            return jsonify(error='Survey export unavailable.'),503
+        return send_file(BytesIO(contents), mimetype=mimetype, as_attachment=True,
+                         download_name=filename, conditional=False)
+
+    @app.get(RESPONSES_XLSX)
+    @active_user(admin=True)
+    def developer_survey_xlsx(user):
+        from developer_survey_exports import build_xlsx
+        return export_results('developer-workflow-survey-responses.xlsx',
+                              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', build_xlsx)
+
+    @app.get(SUMMARY_PDF)
+    @active_user(admin=True)
+    def developer_survey_pdf(user):
+        from developer_survey_exports import build_pdf
+        return export_results('developer-workflow-survey-summary.pdf', 'application/pdf', build_pdf)
 
     @app.get(ADMIN_PAGE)
     @active_user(admin=True)
     def developer_survey_admin_page(user):
-        try:
-            data=aggregate()
-        except (OSError,ValueError,KeyError,TypeError):
-            return jsonify(error='Survey storage unavailable.'),503
-        cards=''.join('<section><h2>'+escape(q['question'])+'</h2><ul>'+''.join('<li>'+escape(o['label'])+': <b>'+str(o['count'])+'</b></li>' for o in q['options'])+'</ul></section>' for q in data['questions'])
-        return Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EPR Survey Results</title><style>body{background:#f3f6fa;color:#182b43;font:16px/1.6 system-ui;max-width:920px;margin:auto;padding:28px}section{background:white;padding:20px;border:1px solid #dbe5ee;border-radius:12px;margin:14px 0}h2{font-size:19px}li{margin:7px 0}</style><h1>Developer workflow survey results</h1><p><strong>'+str(data['response_count'])+' total responses</strong></p><p>'+escape(data['privacy'])+'</p>'+cards,mimetype='text/html')
+        if not (assets/'results.html').is_file():
+            return jsonify(error='Survey results page is unavailable.'),503
+        return send_file(assets/'results.html', mimetype='text/html', conditional=False)

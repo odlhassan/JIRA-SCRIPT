@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPR | Developer Workflow Survey Results</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1e263e;
+    --muted: #545e76;
+    --paper: #fff;
+    --background: #f4f5fa;
+    --line: #dfe3ee;
+    --purple: #6333a5;
+    --purple-ink: #532a91;
+    --purple-wash: #f3eafb;
+    --junior: #087c73;
+    --senior: #7542b7;
+    --lead: #a74522;
+    --radius: 15px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--background); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2, h3, b, strong { font-weight: 700; }
+  h2 { font-size: 24px; line-height: 1.23; letter-spacing: -.025em; }
+  h3 { font-size: 18px; line-height: 1.4; }
+  a { color: var(--purple-ink); }
+  input, button, select { font: inherit; }
+  button, select { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .55; }
+  :focus-visible { outline: 3px solid #bd6300; outline-offset: 3px; }
+  .wrap { width: min(1220px, calc(100% - 64px)); margin-inline: auto; }
+  .topbar { background: #17334f; color: #fff; }
+  .topbar .wrap { min-height: 63px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  .brand { font-size: 16px; font-weight: 650; }
+  .brand strong { font-size: 20px; }
+  .brand span { margin: 0 7px; color: #adc2d9; }
+  .topbar a { color: #fff; text-decoration: none; font-size: 13px; font-weight: 650; white-space: nowrap; }
+  .topbar a:hover { text-decoration: underline; }
+  .hero {
+    color: #fff;
+    background:
+      radial-gradient(ellipse at 95% 45%, #5b2a85 0%, transparent 61%),
+      linear-gradient(110deg, #201039, #321652 70%, #432069);
+    position: relative;
+    isolation: isolate;
+  }
+  .hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, #ff9f55, #52e2aa 55%, #964fee); }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: .22;
+    background: radial-gradient(circle, #cda7fa 1px, transparent 1.2px) right center / 19px 19px;
+    mask-image: linear-gradient(90deg, transparent 57%, #000);
+  }
+  .hero .wrap { padding-block: 35px 41px; display: flex; align-items: end; justify-content: space-between; gap: 32px; }
+  .eyebrow { display: flex; align-items: center; gap: 9px; color: #b6f3ca; font-size: 12px; font-weight: 700; letter-spacing: .105em; text-transform: uppercase; }
+  .eyebrow::before { content: ""; width: 8px; height: 8px; background: #79e1ae; border-radius: 50%; }
+  h1 { margin: 7px 0 9px; font-size: clamp(32px, 4.4vw, 49px); line-height: 1.08; letter-spacing: -.05em; }
+  .hero p { color: #eee3f8; font-size: 16px; }
+  .exports { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+  .button {
+    display: inline-flex; justify-content: center; align-items: center; gap: 9px;
+    min-height: 42px; padding: 8px 14px; background: var(--paper); color: var(--ink);
+    border: 1px solid #cad1e0; border-radius: 8px; text-decoration: none; font-weight: 650;
+  }
+  .button:hover:not(:disabled) { background: #f0edf7; border-color: #9a80bb; }
+  .button.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+  .button.primary:hover:not(:disabled) { background: var(--purple-ink); }
+  .exports .button { background: #ffffff16; border-color: #dac0f277; color: #fff; font-size: 13px; }
+  .exports .button:hover { background: #ffffff32; }
+  .exports .button:last-child { background: #fff; color: #402468; border-color: #fff; }
+  .exports .button:last-child:hover { background: #f0e5fc; }
+  main.wrap { padding-block: 24px 55px; }
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 21px; }
+  .metric { margin: 0; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 11px 16px 14px; display: grid; }
+  .metric:first-child { background: #f9f4fe; border-color: #dfd0f1; }
+  .metric dt { color: var(--muted); font-size: 13px; font-weight: 650; }
+  .metric dd { grid-row: 1; margin: 0; font-size: 31px; line-height: 1.22; letter-spacing: -.035em; font-weight: 720; font-variant-numeric: tabular-nums; }
+  .metric:first-child dd { color: var(--purple-ink); }
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid #cfd5e4; }
+  [role="tab"] { background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent; padding: 12px 16px 10px; font-weight: 650; }
+  [role="tab"][aria-selected="true"] { color: var(--purple-ink); border-color: var(--purple); }
+  [role="tab"]:hover { color: var(--purple-ink); background: #eeebf6; }
+  [role="tabpanel"] { padding-top: 21px; }
+  .section-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 14px; }
+  .section-heading p, .muted { color: var(--muted); }
+  .section-heading h2 { margin-bottom: 4px; }
+  .switch { display: flex; border: 1px solid #d7d6e8; border-radius: 10px; padding: 3px; margin: 0; background: #eae8f5; min-inline-size: 0; }
+  .switch label { cursor: pointer; }
+  .switch span { display: block; padding: 7px 12px; color: #454361; font-size: 13px; font-weight: 650; border-radius: 7px; }
+  .switch :checked + span { background: #fff; box-shadow: 0 1px 4px #30175426; color: var(--purple-ink); }
+  .switch :focus-visible + span { outline: 3px solid #bd6300; outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .insight { color: #514362; background: #f0eafb; border: 1px solid #e2d7f2; border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; font-size: 13px; }
+  .cohorts { display: flex; flex-wrap: wrap; gap: 7px 10px; margin-bottom: 8px; }
+  .badge { display: inline-flex; align-items: center; gap: 7px; border-radius: 99px; padding: 3px 10px; background: #f0edf6; color: #504568; white-space: nowrap; font-size: 12px; font-weight: 650; vertical-align: middle; }
+  .badge::before { content: ""; border-radius: 50%; width: 8px; height: 8px; background: currentColor; flex: none; }
+  .badge.junior { background: #e1f5ee; color: #07685e; }
+  .badge.senior { background: #f1e7fb; color: #5f3292; }
+  .badge.lead { background: #faeee4; color: #943d1f; }
+  .badge.unknown { background: #eaeef5; color: #49546c; }
+  .cards { display: grid; gap: 14px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 3px 10px #24204406; padding: 19px 23px 20px; min-width: 0; }
+  .question-title { display: flex; align-items: start; gap: 11px; }
+  .question-number { flex: none; min-width: 34px; text-align: center; padding: 3px 6px; border-radius: 7px; background: var(--purple-wash); color: var(--purple-ink); font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .question-meta { margin: 5px 0 12px 45px; font-size: 12px; color: var(--muted); }
+  .chart-option { padding-block: 8px; }
+  .chart-option + .chart-option { border-top: 1px solid #eceef5; }
+  .option-title { display: block; margin: 0 0 4px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+  .bar-row { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: center; gap: 11px; margin: 4px 0; min-height: 20px; }
+  .bar-row.cohort { grid-template-columns: 66px minmax(0, 1fr) 104px; }
+  .bar-label { font-size: 12px; font-weight: 650; }
+  .bar-track { height: 9px; border-radius: 99px; background: #ebeaf2; overflow: hidden; }
+  .bar-fill { display: block; height: 100%; background: var(--purple); border-radius: inherit; }
+  .bar-fill.junior { background: var(--junior); }
+  .bar-fill.senior { background: var(--senior); }
+  .bar-fill.lead { background: var(--lead); }
+  .bar-value { display: flex; justify-content: flex-end; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .bar-value strong { color: var(--ink); min-width: 44px; }
+  .filter { display: grid; gap: 4px; width: min(100%, 305px); font-size: 13px; font-weight: 650; }
+  .text-field { width: 100%; min-height: 38px; background: #fff; border: 1px solid #bfc7d9; border-radius: 7px; padding: 7px 10px; color: var(--ink); }
+  .text-field::placeholder { color: #687187; }
+  .individual-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  .individual-nav select { text-overflow: ellipsis; }
+  .individual-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; margin: 12px 0; color: var(--muted); font-size: 13px; }
+  .answer-card ul { margin: 8px 0 0; padding-left: 28px; }
+  .answer-card li { overflow-wrap: anywhere; white-space: pre-wrap; margin-block: 3px; }
+  .empty { color: var(--muted); border: 1px dashed #bfc7d8; border-radius: var(--radius); background: #fff; padding: 19px 20px; margin-block: 12px; }
+  .rule-card { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
+  .rule-card > div:first-child { flex: 1 1 310px; }
+  .rule-card form { display: flex; align-items: end; gap: 8px; }
+  .rule-card .filter { width: auto; }
+  .rule-card input { width: 100%; max-width: 147px; }
+  .roster-tools { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 16px; margin-bottom: 13px; }
+  .roster-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .table-scroll { overflow-x: auto; margin: 0 -2px; padding: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 10px; vertical-align: middle; }
+  thead th { background: #f1edf7; color: #4b3c64; font-size: 13px; font-weight: 650; }
+  thead th:first-child { border-radius: 7px 0 0 7px; }
+  thead th:last-child { border-radius: 0 7px 7px 0; }
+  tbody tr + tr { border-top: 1px solid #e8eaf3; }
+  tbody th { min-width: 116px; width: 46%; font-size: 14px; overflow-wrap: anywhere; }
+  tbody .text-field { width: 82px; }
+  input[type="checkbox"] { accent-color: var(--purple); width: 20px; height: 20px; margin: 4px; vertical-align: middle; cursor: pointer; }
+  .inline-status { color: var(--muted); font-size: 13px; margin-top: 7px; min-height: 20px; }
+  .inline-status.error { color: #942d28; font-weight: 650; }
+  .privacy { color: var(--muted); border-top: 1px solid var(--line); padding-top: 15px; margin-top: 21px; font-size: 13px; }
+  @media (max-width: 800px) {
+    .wrap { width: calc(100% - 40px); }
+    .hero .wrap { display: grid; gap: 18px; padding-block: 28px; }
+  }
+  @media (max-width: 520px) {
+    .wrap { width: calc(100% - 28px); }
+    .topbar .wrap { min-height: 54px; gap: 8px; }
+    .brand, .topbar a { font-size: 12px; }
+    .brand strong { font-size: 17px; }
+    .brand span { margin-inline: 4px; }
+    .hero p { font-size: 14px; }
+    main.wrap { padding-top: 16px; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .metric { padding: 8px 10px; }
+    .metric dd { font-size: 26px; }
+    [role="tab"] { flex: 1; padding-inline: 9px; }
+    .card { padding: 14px; }
+    .individual-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .individual-nav select { grid-row: 1; grid-column: 1 / -1; }
+    .bar-row, .bar-row.cohort { gap: 7px; }
+    .bar-row { grid-template-columns: minmax(0, 1fr) 91px; }
+    .bar-row.cohort { grid-template-columns: 59px minmax(0, 1fr) 91px; }
+    .bar-value { gap: 5px; }
+    th, td { padding: 7px 5px; }
+    tbody .text-field { width: 60px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand"><strong>EPR</strong><span>/</span>Workflow Discovery</div>
+    <a href="/developer-workflow-survey.html">View survey <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Survey owner</div>
+      <h1>Developer workflow results</h1>
+      <p>Explore how developers work and compare practices across experience levels.</p>
+    </div>
+    <div class="exports" id="exports" hidden>
+      <a class="button" id="excel-export" aria-label="Download respondent details in Excel" href="/api/admin/developer-workflow-survey/responses.xlsx"><span aria-hidden="true">↓</span> Excel details</a>
+      <a class="button" id="pdf-export" aria-label="Download summary charts in PDF" href="/api/admin/developer-workflow-survey/summary.pdf"><span aria-hidden="true">↓</span> PDF charts</a>
+    </div>
+  </div>
+</div>
+<main class="wrap">
+  <p id="loading" class="empty" role="status">Loading survey results…</p>
+  <div id="load-error" class="empty" hidden>
+    <p id="load-error-message" role="alert"></p>
+    <button id="retry-load" class="button" type="button">Try again</button>
+  </div>
+  <div id="dashboard" hidden>
+    <div class="metrics" aria-label="Response totals">
+      <dl class="metric"><dt>Total responses</dt><dd id="metric-total">0</dd></dl>
+      <dl class="metric"><dt>Shared with owner</dt><dd id="metric-shared">0</dd></dl>
+      <dl class="metric"><dt>Aggregate-only</dt><dd id="metric-private">0</dd></dl>
+      <dl class="metric"><dt>Unclassified shared</dt><dd id="metric-unknown">0</dd></dl>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Results views">
+      <button type="button" role="tab" aria-selected="true" aria-controls="summary" id="tab-summary">Summary</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="individual" id="tab-individual" tabindex="-1">Individual</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="experience" id="tab-experience" tabindex="-1">Experience</button>
+    </div>
+    <div id="summary" role="tabpanel" aria-labelledby="tab-summary" tabindex="0">
+      <div class="section-heading">
+        <div><h2>Answer distribution</h2><p id="summary-description"></p></div>
+        <fieldset class="switch">
+          <legend class="sr-only">Chart view</legend>
+          <label><input class="sr-only" type="radio" name="chart-mode" value="overall" checked><span>Overall</span></label>
+          <label><input class="sr-only" type="radio" name="chart-mode" value="experience"><span>Compare experience</span></label>
+        </fieldset>
+      </div>
+      <div class="insight">
+        <div id="cohort-legend" class="cohorts" hidden></div>
+        <p id="chart-note"></p>
+      </div>
+      <div class="cards" id="charts"></div>
+    </div>
+    <div id="individual" role="tabpanel" aria-labelledby="tab-individual" tabindex="0" hidden>
+      <div class="section-heading">
+        <div><h2>Individual responses</h2><p>Browse the submissions shared with the survey owner.</p></div>
+        <label class="filter" for="respondent-search">Find a respondent
+          <input class="text-field" id="respondent-search" type="search" placeholder="Search by name">
+        </label>
+      </div>
+      <div id="individual-empty" class="empty" hidden></div>
+      <div id="individual-results" hidden>
+        <div class="card">
+          <div class="individual-nav">
+            <button type="button" class="button" id="previous-response">← Previous</button>
+            <select class="text-field" aria-label="Respondent" id="respondent"></select>
+            <button type="button" class="button" id="next-response">Next →</button>
+          </div>
+          <div class="individual-meta" id="respondent-meta" aria-live="polite"></div>
+        </div>
+        <div class="cards" id="answers" style="margin-top:14px"></div>
+      </div>
+    </div>
+    <div id="experience" role="tabpanel" aria-labelledby="tab-experience" tabindex="0" hidden>
+      <div class="section-heading">
+        <div><h2>Experience roster</h2><p>Set years of experience and team lead status for shared respondents.</p></div>
+      </div>
+      <div class="card rule-card">
+        <div><h3>Senior threshold</h3><p id="group-rule" class="muted"></p></div>
+        <form id="threshold-form">
+          <label class="filter" for="senior-years">Minimum years
+            <input class="text-field" id="senior-years" type="number" min="1" max="50" step="1" required>
+          </label>
+          <button type="submit" class="button" id="apply-threshold">Apply</button>
+        </form>
+        <p class="inline-status" id="threshold-status" role="status" hidden></p>
+      </div>
+      <div class="card">
+        <form id="roster-form">
+          <div class="roster-tools">
+            <label class="filter" for="roster-search">Find a respondent
+              <input class="text-field" id="roster-search" type="search" placeholder="Search by name">
+            </label>
+            <div class="roster-actions">
+              <button type="button" class="button" id="discard-edits" disabled>Discard edits</button>
+              <button type="submit" class="button primary" id="save-edits" disabled>Save changes</button>
+            </div>
+          </div>
+          <div id="roster-empty" class="empty" hidden></div>
+          <div class="table-scroll" id="roster-table" hidden>
+            <table>
+              <caption class="sr-only">Experience roster for shared respondents</caption>
+              <thead><tr><th scope="col">Respondent</th><th scope="col">Years</th><th scope="col">Team lead</th><th scope="col">Group</th></tr></thead>
+              <tbody id="roster-rows"></tbody>
+            </table>
+          </div>
+          <p class="inline-status" id="roster-status" role="status"></p>
+        </form>
+      </div>
+    </div>
+    <p class="privacy">Owner access only. Aggregate-only submissions contribute to overall results. Respondents can reopen the survey to review their saved answers and choose to share them with the owner.</p>
+  </div>
+</main>
+<script>
+'use strict';
+
+const API = '/api/admin/developer-workflow-survey/';
+const GROUPS = { junior: 'Junior', senior: 'Senior', lead: 'Team lead', unknown: 'Unclassified' };
+const COMPARISON_GROUPS = ['junior', 'senior', 'lead'];
+const EMPTY_SHARED = 'There are no shared individual responses. Respondents can reopen the survey to review their saved answers and choose to share them with the owner.';
+const number = new Intl.NumberFormat();
+const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const $ = id => document.getElementById(id);
+const drafts = new Map();
+let data;
+let comparison = false;
+let selection = '';
+let visibleIndividuals = [];
+let saving = false;
+let settingThreshold = false;
+let duplicateNames = new Set();
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function groupBadge(group, suffix = '') {
+  return node('span', GROUPS[group] + suffix, 'badge ' + group);
+}
+
+function groupFor(years, lead) {
+  if (lead) return 'lead';
+  if (years === null) return 'unknown';
+  return years >= data.senior_years ? 'senior' : 'junior';
+}
+
+function questionHeading(question, index) {
+  const heading = node('h3', undefined, 'question-title');
+  const questionNumber = node('span', String(index + 1).padStart(2, '0'), 'question-number');
+  questionNumber.setAttribute('aria-hidden', 'true');
+  heading.append(questionNumber, node('span', question.question));
+  return heading;
+}
+
+function plural(count, singular, pluralForm = singular + 's') {
+  return number.format(count) + ' ' + (count === 1 ? singular : pluralForm);
+}
+
+function nameKey(name) {
+  return name.trim().toLocaleLowerCase();
+}
+
+function displayName(response) {
+  return duplicateNames.has(nameKey(response.name)) ? response.name + ' · ' + response.id.slice(0, 8) : response.name;
+}
+
+function renderMetrics() {
+  $('metric-total').textContent = number.format(data.response_count);
+  $('metric-shared').textContent = number.format(data.responses.length);
+  $('metric-private').textContent = number.format(data.private_count);
+  $('metric-unknown').textContent = number.format(data.responses.filter(response => response.group === 'unknown').length);
+}
+
+function chartBar(group, count, denominator) {
+  const row = node('div', undefined, 'bar-row' + (group ? ' cohort' : ''));
+  if (group) row.append(node('span', GROUPS[group], 'bar-label'));
+  const percentage = denominator ? 100 * count / denominator : null;
+  const track = node('div', undefined, 'bar-track');
+  track.setAttribute('aria-hidden', 'true');
+  const fill = node('span', undefined, 'bar-fill' + (group ? ' ' + group : ''));
+  fill.style.width = (percentage || 0) + '%';
+  track.append(fill);
+  const value = node('span', undefined, 'bar-value');
+  const countLabel = node('span', number.format(count));
+  countLabel.append(node('span', count === 1 ? ' selection, ' : ' selections, ', 'sr-only'));
+  const percentLabel = node('strong', percentage === null ? '—' : decimal.format(percentage) + '%');
+  if (percentage === null) {
+    percentLabel.replaceChildren(node('span', 'No respondents in this group', 'sr-only'), node('span', '—'));
+    percentLabel.lastElementChild.setAttribute('aria-hidden', 'true');
+  }
+  value.append(countLabel, percentLabel);
+  row.append(track, value);
+  return row;
+}
+
+function experienceTotals() {
+  const groupStats = Object.fromEntries(COMPARISON_GROUPS.map(group => [group, { size: 0, questions: new Map() }]));
+  for (const response of data.responses) {
+    const stats = groupStats[response.group];
+    if (!stats) continue;
+    stats.size += 1;
+    for (const answer of response.answers) {
+      if (!stats.questions.has(answer.id)) stats.questions.set(answer.id, new Map());
+      const counts = stats.questions.get(answer.id);
+      for (const option of answer.options) counts.set(option, (counts.get(option) || 0) + 1);
+    }
+  }
+  return groupStats;
+}
+
+function renderSummary() {
+  const groupStats = comparison ? experienceTotals() : null;
+  $('summary-description').textContent = comparison
+    ? 'Selections as a share of respondents in each experience group.'
+    : 'Selections as a share of everyone who submitted the survey.';
+  $('cohort-legend').hidden = !comparison;
+  if (comparison) {
+    $('cohort-legend').replaceChildren(...COMPARISON_GROUPS.map(group => groupBadge(group, ' · ' + groupStats[group].size)));
+  }
+  const unknown = data.responses.filter(response => response.group === 'unknown').length;
+  $('chart-note').textContent = comparison
+    ? plural(unknown, 'unclassified shared response') + ' and ' + plural(data.private_count, 'aggregate-only response') +
+      ' are excluded. Senior starts at ' + plural(data.senior_years, 'year') +
+      ', and team leads count as a separate group. People may pick multiple options on some questions.'
+    : 'Overall includes ' + plural(data.private_count, 'aggregate-only response') +
+      '. People may pick multiple options on some questions, so their percentages can add up to more than 100%.';
+
+  const anyResponses = comparison
+    ? COMPARISON_GROUPS.some(group => groupStats[group].size)
+    : data.response_count > 0;
+  if (!anyResponses) {
+    $('charts').replaceChildren(node('p', comparison
+      ? 'No experience groups have responses yet. Assign experience in the roster to compare shared responses.'
+      : 'Results will appear here after the first survey submission.', 'empty'));
+    return;
+  }
+
+  const cards = data.questions.map((question, index) => {
+    const card = node('article', undefined, 'card chart-card');
+    const heading = questionHeading(question, index);
+    heading.id = 'chart-title-' + index;
+    card.setAttribute('aria-labelledby', heading.id);
+    card.append(heading, node('p', question.multi ? 'Multiple selections allowed' : 'Single selection', 'question-meta'));
+    for (const option of question.options) {
+      const optionRow = node('div', undefined, 'chart-option');
+      optionRow.append(node('strong', option.label, 'option-title'));
+      if (comparison) {
+        for (const group of COMPARISON_GROUPS) {
+          const stats = groupStats[group];
+          const count = stats.questions.get(question.id)?.get(option.label) || 0;
+          optionRow.append(chartBar(group, count, stats.size));
+        }
+      } else {
+        optionRow.append(chartBar(null, option.count, data.response_count));
+      }
+      card.append(optionRow);
+    }
+    return card;
+  });
+  $('charts').replaceChildren(...cards);
+}
+
+function peopleMatching(inputId) {
+  const query = nameKey($(inputId).value);
+  return data.responses.filter(response => nameKey(displayName(response)).includes(query));
+}
+
+function renderIndividual() {
+  visibleIndividuals = peopleMatching('respondent-search');
+  const hasResults = visibleIndividuals.length > 0;
+  $('individual-empty').hidden = hasResults;
+  $('individual-results').hidden = !hasResults;
+  $('respondent-search').disabled = data.responses.length === 0;
+  if (!hasResults) {
+    $('answers').replaceChildren();
+    $('respondent').replaceChildren();
+    $('individual-empty').textContent = data.responses.length ? 'No respondents match your search.' : EMPTY_SHARED;
+    return;
+  }
+
+  if (!visibleIndividuals.some(response => response.id === selection)) selection = visibleIndividuals[0].id;
+  const options = visibleIndividuals.map(response => {
+    const option = node('option', displayName(response));
+    option.value = response.id;
+    return option;
+  });
+  $('respondent').replaceChildren(...options);
+  $('respondent').value = selection;
+  renderAnswer();
+}
+
+function renderAnswer() {
+  const index = visibleIndividuals.findIndex(response => response.id === selection);
+  const response = visibleIndividuals[index];
+  $('previous-response').disabled = index === 0;
+  $('next-response').disabled = index === visibleIndividuals.length - 1;
+  $('respondent-meta').replaceChildren(
+    node('span', 'Response ' + (index + 1) + ' of ' + visibleIndividuals.length),
+    groupBadge(response.group, response.years === null ? '' : ' · ' + plural(response.years, 'year'))
+  );
+
+  const answers = new Map(response.answers.map(answer => [answer.id, answer]));
+  const cards = data.questions.map((question, questionIndex) => {
+    const card = node('article', undefined, 'card answer-card');
+    card.append(questionHeading(question, questionIndex));
+    const answer = answers.get(question.id);
+    if (!answer?.options.length) {
+      card.append(node('p', 'No answer recorded.', 'muted'));
+      return card;
+    }
+    const items = node('ul');
+    for (const option of answer.options) {
+      const item = node('li', option);
+      if (option === 'Other' && answer.other) item.append(document.createTextNode(' — ' + answer.other));
+      items.append(item);
+    }
+    card.append(items);
+    return card;
+  });
+  $('answers').replaceChildren(...cards);
+}
+
+function showInlineStatus(id, message, error = false) {
+  const status = $(id);
+  status.textContent = message;
+  status.hidden = !message;
+  status.classList.toggle('error', error);
+}
+
+function renderThreshold() {
+  $('senior-years').value = data.senior_years;
+  $('group-rule').textContent = 'Junior is below ' + data.senior_years + ' years. Senior is ' +
+    data.senior_years + ' years or more. Team lead takes priority. Blank years leave other respondents unclassified.';
+  for (const [exportId, file] of [['excel-export', 'responses.xlsx'], ['pdf-export', 'summary.pdf']]) {
+    $(exportId).href = API + file + '?senior_years=' + data.senior_years;
+  }
+}
+
+function syncEditControls() {
+  $('discard-edits').disabled = saving || settingThreshold || !drafts.size;
+  $('save-edits').disabled = saving || settingThreshold || !drafts.size;
+  $('save-edits').textContent = saving ? 'Saving…' : drafts.size ? 'Save changes (' + drafts.size + ')' : 'Save changes';
+  $('apply-threshold').disabled = saving || settingThreshold;
+  $('senior-years').disabled = saving || settingThreshold;
+}
+
+function parseYears(value, badInput = false) {
+  if (badInput) return NaN;
+  return value.trim() === '' ? null : Number(value);
+}
+
+function invalidYears(years) {
+  return years !== null && (!Number.isFinite(years) || years < 0 || years > 70);
+}
+
+function renderRoster() {
+  const people = peopleMatching('roster-search');
+  $('roster-search').disabled = data.responses.length === 0;
+  $('roster-empty').hidden = people.length > 0;
+  $('roster-table').hidden = people.length === 0;
+  $('roster-empty').textContent = data.responses.length ? 'No respondents match your search.' : EMPTY_SHARED;
+  const rows = people.map(response => {
+    const draft = drafts.get(response.id);
+    const respondentName = displayName(response);
+    const years = node('input', undefined, 'text-field');
+    years.type = 'number';
+    years.min = '0';
+    years.max = '70';
+    years.step = 'any';
+    years.inputMode = 'decimal';
+    years.value = draft ? draft.input : response.years ?? '';
+    years.setAttribute('aria-label', 'Years of experience for ' + respondentName);
+    const lead = node('input');
+    lead.type = 'checkbox';
+    lead.checked = draft ? draft.lead : response.lead;
+    lead.setAttribute('aria-label', 'Team lead for ' + respondentName);
+    const groupCell = node('td');
+    const currentYears = draft ? draft.years : response.years;
+    years.setAttribute('aria-invalid', String(invalidYears(currentYears)));
+    groupCell.append(groupBadge(invalidYears(currentYears) ? 'unknown' : groupFor(currentYears, lead.checked)));
+    const row = node('tr');
+    const name = node('th', respondentName);
+    name.scope = 'row';
+    for (const field of [years, lead]) field.disabled = saving || settingThreshold;
+    const yearsCell = node('td');
+    const leadCell = node('td');
+    yearsCell.append(years);
+    leadCell.append(lead);
+    row.append(name, yearsCell, leadCell, groupCell);
+
+    function edit() {
+      const nextYears = parseYears(years.value, years.validity.badInput);
+      if (nextYears === response.years && lead.checked === response.lead) {
+        drafts.delete(response.id);
+      } else {
+        drafts.set(response.id, { input: years.value, years: nextYears, lead: lead.checked });
+      }
+      const invalid = invalidYears(nextYears);
+      years.setAttribute('aria-invalid', String(invalid));
+      groupCell.replaceChildren(groupBadge(invalid ? 'unknown' : groupFor(nextYears, lead.checked)));
+      showInlineStatus('roster-status', drafts.size ? plural(drafts.size, 'respondent') + ' with unsaved edits.' : '');
+      syncEditControls();
+    }
+    years.addEventListener('input', edit);
+    lead.addEventListener('change', edit);
+    return row;
+  });
+  $('roster-rows').replaceChildren(...rows);
+  syncEditControls();
+}
+
+async function responseJson(path, options = {}) {
+  const response = await fetch(API + path, { credentials: 'same-origin', cache: 'no-store', ...options });
+  if (response.status === 401 || response.status === 403) throw new Error('Your survey owner session is unavailable. Sign in to EPR and try again.');
+  if (!response.ok) throw new Error('The survey service could not complete the request. Please try again.');
+  return response.json();
+}
+
+function selectedThreshold() {
+  const raw = new URL(location.href).searchParams.get('senior_years');
+  return raw && /^[1-9][0-9]?$/.test(raw) && Number(raw) <= 50 ? Number(raw) : 5;
+}
+
+function updateSurveyViews() {
+  const names = new Set();
+  duplicateNames = new Set();
+  for (const response of data.responses) {
+    const key = nameKey(response.name);
+    if (names.has(key)) duplicateNames.add(key);
+    names.add(key);
+  }
+  renderMetrics();
+  renderSummary();
+  renderIndividual();
+  renderThreshold();
+  renderRoster();
+}
+
+async function load() {
+  $('load-error').hidden = true;
+  $('loading').hidden = false;
+  try {
+    data = await responseJson('dashboard?senior_years=' + selectedThreshold());
+    updateSurveyViews();
+    $('exports').hidden = false;
+    $('dashboard').hidden = false;
+  } catch (error) {
+    $('load-error-message').textContent = error.message;
+    $('load-error').hidden = false;
+  } finally {
+    $('loading').hidden = true;
+  }
+}
+
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(tab) {
+  for (const item of tabs) {
+    const selected = item === tab;
+    item.setAttribute('aria-selected', String(selected));
+    item.tabIndex = selected ? 0 : -1;
+    $(item.getAttribute('aria-controls')).hidden = !selected;
+  }
+}
+tabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', event => {
+    const target = {
+      ArrowLeft: tabs[(index + tabs.length - 1) % tabs.length],
+      ArrowRight: tabs[(index + 1) % tabs.length],
+      Home: tabs[0],
+      End: tabs[tabs.length - 1]
+    }[event.key];
+    if (!target) return;
+    event.preventDefault();
+    selectTab(target);
+    target.focus();
+  });
+});
+
+document.querySelectorAll('[name="chart-mode"]').forEach(input => input.addEventListener('change', event => {
+  comparison = event.target.value === 'experience';
+  renderSummary();
+}));
+
+function chooseRespondent(id) {
+  selection = id;
+  $('respondent').value = id;
+  renderAnswer();
+}
+function moveRespondent(offset) {
+  const index = visibleIndividuals.findIndex(response => response.id === selection);
+  const next = visibleIndividuals[index + offset];
+  if (next) chooseRespondent(next.id);
+}
+$('respondent-search').addEventListener('input', renderIndividual);
+$('respondent').addEventListener('change', event => chooseRespondent(event.target.value));
+$('previous-response').addEventListener('click', () => moveRespondent(-1));
+$('next-response').addEventListener('click', () => moveRespondent(1));
+$('roster-search').addEventListener('input', renderRoster);
+$('discard-edits').addEventListener('click', () => {
+  drafts.clear();
+  renderRoster();
+  showInlineStatus('roster-status', 'Unsaved edits discarded.');
+});
+
+$('roster-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (saving || settingThreshold || !drafts.size) return;
+  if ([...drafts.values()].some(draft => invalidYears(draft.years))) {
+    showInlineStatus('roster-status', 'Enter years between 0 and 70 or leave the field blank before saving.', true);
+    return;
+  }
+  saving = true;
+  renderRoster();
+  showInlineStatus('roster-status', 'Saving experience changes…');
+  let saved = 0;
+  let failure;
+  try {
+    for (const [id, draft] of drafts) {
+      await responseJson('profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, years: draft.years, lead: draft.lead })
+      });
+      const response = data.responses.find(person => person.id === id);
+      Object.assign(response, { years: draft.years, lead: draft.lead, group: groupFor(draft.years, draft.lead) });
+      drafts.delete(id);
+      saved += 1;
+    }
+  } catch (error) {
+    failure = error;
+  } finally {
+    saving = false;
+    renderMetrics();
+    renderSummary();
+    renderIndividual();
+    renderRoster();
+    const progress = saved ? 'Saved changes for ' + plural(saved, 'respondent') + '. ' : '';
+    showInlineStatus('roster-status', failure ? progress + failure.message + ' Unsaved edits were kept.' : progress.trim(), Boolean(failure));
+    (drafts.size ? $('save-edits') : $('roster-search')).focus();
+  }
+});
+
+$('threshold-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (saving || settingThreshold) return;
+  const threshold = Number($('senior-years').value);
+  settingThreshold = true;
+  renderRoster();
+  showInlineStatus('threshold-status', 'Updating experience groups…');
+  try {
+    data = await responseJson('dashboard?senior_years=' + threshold);
+    const currentUrl = new URL(location.href);
+    currentUrl.searchParams.set('senior_years', data.senior_years);
+    history.replaceState(null, '', currentUrl);
+    updateSurveyViews();
+    showInlineStatus('threshold-status', 'Experience groups and export links updated.');
+  } catch (error) {
+    showInlineStatus('threshold-status', error.message, true);
+  } finally {
+    settingThreshold = false;
+    renderRoster();
+    $('senior-years').focus();
+  }
+});
+
+$('retry-load').addEventListener('click', load);
+window.addEventListener('beforeunload', event => {
+  if (!drafts.size) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
+load();
+</script>
+</body>
+</html>

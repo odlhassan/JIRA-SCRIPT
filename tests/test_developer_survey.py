@@ -4,7 +4,9 @@ from unittest.mock import patch
 from flask import Flask,jsonify
 from epr_auth import register_epr_auth,OWNER_ACCOUNT_ID
 from jira_oauth import register_jira_oauth
-from developer_survey_service import register_developer_survey,PAGE,ASSET,STATUS,SUBMIT,RESULTS,ADMIN_PAGE,validate_answers
+from developer_survey_service import (ADMIN_PAGE, ASSET, DASHBOARD, OWNER_SHARING, PAGE, PROFILE,
+                                      RESPONSES_XLSX, RESULTS, STATUS, SUBMIT, SUMMARY_PDF,
+                                      register_developer_survey)
 ASSETS=Path(__file__).resolve().parents[1]/'developer_survey'
 class SurveyTest(unittest.TestCase):
     def setUp(self):
@@ -20,14 +22,14 @@ class SurveyTest(unittest.TestCase):
         self.client=self.app.test_client()
         self.headers={'Origin':'http://localhost'}
         self.questions=json.loads((ASSETS/'questions.json').read_text())
-    def login(self,account=OWNER_ACCOUNT_ID,sid='a'*64):
-        (self.oauth/(sid+'.json')).write_text(json.dumps({'account_id':account,'session_expires_at':time.time()+86400,'epr_signed_at':time.time(),'epr_csrf':'test-csrf','epr_identity':{'account_id':account,'display_name':'Fictional test identity','avatar_url':''}}))
+    def login(self,account=OWNER_ACCOUNT_ID,sid='a'*64,display_name='Fictional test identity'):
+        (self.oauth/(sid+'.json')).write_text(json.dumps({'account_id':account,'session_expires_at':time.time()+86400,'epr_signed_at':time.time(),'epr_csrf':'test-csrf-'+sid,'epr_identity':{'account_id':account,'display_name':display_name,'avatar_url':''}}))
         self.client.set_cookie('epr_jira_session',sid)
         return sid
-    def approve(self,account='synthetic-member'):
-        sid=self.login(account,'b'*64);self.client.get('/api/auth/me')
+    def approve(self,account='synthetic-member',sid='b'*64,role='member',display_name='Fictional test identity'):
+        sid=self.login(account,sid,display_name);self.client.get('/api/auth/me')
         self.login();self.client.get('/api/auth/me')
-        self.assertEqual(self.client.put('/api/auth/users/'+account,json={'role':'member','approved':True,'active':True},headers=self.headers).status_code,200)
+        self.assertEqual(self.client.put('/api/auth/users/'+account,json={'role':role,'approved':True,'active':True},headers=self.headers).status_code,200)
         self.client.set_cookie('epr_jira_session',sid)
         return sid
     def payload(self):
@@ -76,6 +78,128 @@ class SurveyTest(unittest.TestCase):
         valid=self.payload();valid['answers'][0]['options']=['Other'];valid['answers'][0]['other']='Synthetic alternative'
         self.assertEqual(self.client.post(SUBMIT,json=valid,headers=self.headers).status_code,201)
         self.login();self.assertNotIn('Synthetic alternative',self.client.get(RESULTS).get_data(as_text=True))
+
+    def test_legacy_sharing_is_private_until_owner_of_response_consents(self):
+        original_sid = self.approve(display_name='Legacy responder')
+        original_answers = self.payload()
+        original_answers['answers'][0].update(options=['Other'], other='Previously private answer')
+        self.assertEqual(self.client.post(SUBMIT, json=original_answers, headers=self.headers).status_code, 201)
+        self.assertNotIn('answers', self.client.get(STATUS).json)
+        review = self.client.get(STATUS + '?review=own')
+        self.assertEqual(review.json['answers'], original_answers['answers'])
+        self.assertIn('no-store', review.headers['Cache-Control'])
+        original_headers = {**self.headers, 'X-EPR-CSRF': review.json['sharing_token']}
+        raw = json.loads((self.data/'responses.json').read_text())
+        dedupe_key = next(iter(raw))
+        self.assertNotIn('owner_sharing', raw[dedupe_key])
+
+        other_sid = self.approve('other-member', 'c'*64, display_name='Private responder')
+        self.assertNotIn('answers', self.client.get(STATUS + '?review=own').json)
+        self.assertEqual(self.client.post(SUBMIT, json={'sharing': OWNER_SHARING}, headers=original_headers).status_code, 403)
+        other_answers = self.payload()
+        other_answers['answers'][0].update(options=['Other'], other='Always private answer')
+        self.assertEqual(self.client.post(SUBMIT, json=other_answers, headers=self.headers).status_code, 201)
+        self.assertEqual(self.client.post(SUBMIT, json={'sharing': OWNER_SHARING}, headers=original_headers).status_code, 403)
+
+        self.login()
+        dashboard = self.client.get(DASHBOARD)
+        self.assertEqual(dashboard.json['response_count'], 2)
+        self.assertEqual(dashboard.json['private_count'], 2)
+        self.assertEqual(dashboard.json['responses'], [])
+        self.assertIn('no-store', dashboard.headers['Cache-Control'])
+        self.assertNotIn('Previously private answer', dashboard.get_data(as_text=True))
+        self.assertEqual(self.client.post(PROFILE, json={'id': dedupe_key, 'years': 2, 'lead': False}, headers=self.headers).status_code, 400)
+
+        self.client.set_cookie('epr_jira_session', original_sid)
+        self.assertEqual(self.client.post(SUBMIT, json={'sharing': OWNER_SHARING}, headers=self.headers).status_code, 403)
+        for _ in range(2):
+            self.assertEqual(self.client.post(SUBMIT, json={'sharing': OWNER_SHARING}, headers=original_headers).json,
+                             {'ok': True, 'shared': True})
+        self.assertNotIn('answers', self.client.get(STATUS + '?review=own').json)
+        self.client.set_cookie('epr_jira_session', other_sid)
+        self.assertEqual(self.client.get(STATUS + '?review=own').json['answers'], other_answers['answers'])
+
+        self.login()
+        dashboard = self.client.get(DASHBOARD)
+        self.assertEqual(dashboard.json['response_count'], 2)
+        self.assertEqual(dashboard.json['private_count'], 1)
+        self.assertEqual(len(dashboard.json['responses']), 1)
+        shared = dashboard.json['responses'][0]
+        self.assertEqual(shared['name'], 'Legacy responder')
+        self.assertEqual(shared['answers'], original_answers['answers'])
+        self.assertEqual(shared['group'], 'unknown')
+        self.assertNotIn(dedupe_key, dashboard.get_data(as_text=True))
+        self.assertNotIn('Always private answer', dashboard.get_data(as_text=True))
+        self.assertNotIn('Private responder', dashboard.get_data(as_text=True))
+        self.assertNotIn('Previously private answer', self.client.get(RESULTS).get_data(as_text=True))
+        audit = (self.oauth.parent/'epr_access'/'audit.jsonl').read_text()
+        self.assertNotIn('Previously private answer', audit)
+        self.assertNotIn('Always private answer', audit)
+
+    def test_current_form_sharing_and_owner_profile_validation(self):
+        self.approve(display_name='Shared responder')
+        payload = {**self.payload(), 'sharing': OWNER_SHARING}
+        token = self.client.get(STATUS).json['sharing_token']
+        self.assertEqual(self.client.post(SUBMIT, json=payload, headers=self.headers).status_code, 403)
+        self.assertEqual(self.client.post(SUBMIT, json=payload, headers={**self.headers, 'X-EPR-CSRF': token}).status_code, 201)
+        self.assertTrue(self.client.get(STATUS).json['shared'])
+        self.login()
+        dashboard = self.client.get(DASHBOARD).json
+        self.assertEqual(dashboard['senior_years'], 5)
+        profile = {'id': dashboard['responses'][0]['id'], 'years': 4.5, 'lead': False}
+        self.assertRegex(profile['id'], r'^[a-f0-9]{32}$')
+        self.assertEqual(self.client.post(PROFILE, json=profile, headers={'Origin':'https://evil.test'}).status_code, 403)
+        for invalid in ({'years': True}, {'years': 71}, {'years': -1}, {'years': '4.5'}, {'years': float('nan')},
+                        {'lead': 1}, {'account_id': 'synthetic-member'}, {'id': 'malformed'}):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(self.client.post(PROFILE, json={**profile, **invalid}, headers=self.headers).status_code, 400)
+        self.assertEqual(self.client.post(PROFILE, json={**profile, 'id': 'f'*32}, headers=self.headers).status_code, 404)
+        self.assertEqual(self.client.get(DASHBOARD).json['responses'][0]['group'], 'unknown')
+        self.assertEqual(self.client.post(PROFILE, json=profile, headers=self.headers).json, {'ok': True})
+        self.assertEqual(self.client.get(DASHBOARD).json['responses'][0]['group'], 'junior')
+        senior = self.client.get(DASHBOARD + '?senior_years=4').json
+        self.assertEqual(senior['responses'][0]['years'], 4.5)
+        self.assertEqual(senior['responses'][0]['group'], 'senior')
+        self.assertEqual(self.client.post(PROFILE, json={**profile, 'lead': True}, headers=self.headers).status_code, 200)
+        self.assertEqual(self.client.get(DASHBOARD + '?senior_years=50').json['responses'][0]['group'], 'lead')
+        self.assertEqual(self.client.post(PROFILE, json={**profile, 'years': None}, headers=self.headers).status_code, 200)
+        self.assertIsNone(self.client.get(DASHBOARD).json['responses'][0]['years'])
+        for invalid in ('0', '51', '4.5', '', 'NaN', '4&senior_years=5'):
+            with self.subTest(threshold=invalid):
+                self.assertEqual(self.client.get(DASHBOARD + '?senior_years=' + invalid).status_code, 400)
+
+    def test_dashboard_exports_and_updates_require_owner_superadmin(self):
+        api_paths = [RESULTS, DASHBOARD, RESPONSES_XLSX, SUMMARY_PDF]
+        for path in api_paths:
+            self.assertEqual(self.client.get(path).status_code, 401)
+        self.assertEqual(self.client.post(PROFILE, json={}, headers=self.headers).status_code, 401)
+        for role, account, sid in (('member','synthetic-member','b'*64), ('admin','unrelated-admin','d'*64)):
+            self.approve(account, sid, role=role)
+            for path in api_paths:
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 403)
+                self.assertIn('no-store', response.headers['Cache-Control'])
+            self.assertEqual(self.client.get(ADMIN_PAGE).status_code, 403)
+            self.assertEqual(self.client.post(PROFILE, json={}, headers=self.headers).status_code, 403)
+
+    def test_exports_receive_filtered_dashboard_and_threshold(self):
+        self.approve()
+        self.assertEqual(self.client.post(SUBMIT, json=self.payload(), headers=self.headers).status_code, 201)
+        self.login()
+        for path, extension, builder in ((RESPONSES_XLSX,'xlsx','build_xlsx'), (SUMMARY_PDF,'pdf','build_pdf')):
+            with self.subTest(path=path), patch('developer_survey_exports.' + builder, return_value=b'export') as build:
+                result = self.client.get(path + '?senior_years=7')
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.data, b'export')
+                self.assertIn('.' + extension, result.headers['Content-Disposition'])
+                self.assertIn('no-store', result.headers['Cache-Control'])
+                data = build.call_args.args[0]
+                self.assertEqual(data['response_count'], 1)
+                self.assertEqual(data['private_count'], 1)
+                self.assertEqual(data['senior_years'], 7)
+                self.assertEqual(data['responses'], [])
+                self.assertEqual(self.client.get(path + '?senior_years=0').status_code, 400)
+                build.assert_called_once()
     def test_actual_report_server_registration(self):
         import shutil
         from report_server import create_report_server_app
