@@ -78,6 +78,7 @@ from worklog_tally import build_worklog_tally, tally_pdf
 from team_worklog_live import LIVE_READ_SLOTS, read_team_worklog_live
 from employee_worklog import jira_identity, register_employee_worklog_routes
 from epr_auth import register_epr_auth
+from developer_survey_service import register_developer_survey
 from release_review import register_release_review
 from maintenance_service import start_background_job
 from my_day_service import build_my_day, fetch_live_week_worklogs, list_people
@@ -47633,6 +47634,7 @@ def create_report_server_app(base_dir: Path, folder_raw: str, *, maintenance: bo
 
     register_employee_worklog_routes(app, capacity_paths["db_path"].parent / "worklog_requests")
     register_epr_auth(app, capacity_paths["db_path"].parent / "worklog_requests" / "oauth", set(_resolve_report_html_sources(base_dir)))
+    register_developer_survey(app, capacity_paths["db_path"].parent / "worklog_requests" / "developer_workflow_survey", base_dir / "developer_survey")
     release_review_root = Path("/home/data") if os.getenv("WEBSITE_SITE_NAME") else capacity_paths["db_path"].parent
     register_release_review(app, release_review_root / "release_review_data")
     register_usage_analytics(app, capacity_paths["db_path"].parent / USAGE_DB_FILE, base_dir,

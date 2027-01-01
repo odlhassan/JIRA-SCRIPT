@@ -39,6 +39,7 @@ def read_game_shortcut(path):
 
 
 MEMBER_POSTS = {
+    '/api/developer-workflow-survey/submit',
     '/api/employee-capacity-utilization/worklog/delete', '/api/employee-capacity-utilization/worklog/edit',
     '/api/employee-capacity-utilization/worklog/review', '/api/employee-capacity-utilization/worklog/submit',
     '/api/employee-capacity-utilization/export', '/api/planned-actual-table-view/export', '/api/capacity/calculate',
@@ -70,6 +71,8 @@ def is_page_navigation():
 
 
 def member_allowed(path, method, report_files):
+    if path in ('/developer-workflow-survey.html', '/developer-workflow-survey/hero-illustration.svg'):
+        return method in ('GET', 'HEAD')
     if path in ('/api/auth/me', '/api/auth/logout', '/my-availability'):
         return True
     if path.startswith(('/release-review/manage', '/api/release-review/manage')):
