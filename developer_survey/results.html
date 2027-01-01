@@ -51,8 +51,12 @@
     white-space: nowrap;
     text-underline-offset: .18em;
   }
-  main.wrap { padding-block: 24px 48px; }
-  .page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 24px; }
+  main { padding-bottom: 48px; }
+  .results-hero { padding-block: 16px; background: #17324d; color: #fff; }
+  .main-content { padding-top: 16px; }
+  .page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+  .results-hero .button { background: #fff; color: #17212b; border-color: #fff; }
+  .results-hero .button:hover:not(:disabled) { background: #e8edf2; }
   .exports, .roster-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .button {
     display: inline-flex;
@@ -228,7 +232,9 @@
 
   @media (max-width: 600px) {
     .wrap { width: calc(100% - 32px); }
-    main.wrap { padding-top: 16px; }
+    .main-content { padding-top: 16px; }
+    .results-hero { padding-block: 12px; }
+    .results-hero h1 { font-size: 23px; line-height: 28px; }
     .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
     .metric:nth-child(odd) { border-inline-start: 0; }
     [role="tab"] { flex: 1; padding-inline: 4px; }
@@ -271,14 +277,17 @@
     <a href="/developer-workflow-survey.html">View survey</a>
   </div>
 </header>
-<main class="wrap">
-  <div class="page-heading">
-    <h1 id="page-title" tabindex="-1">Developer workflow results</h1>
-    <div class="exports" id="exports" hidden>
-      <a class="button" id="excel-export" aria-label="Download respondent details in Excel" href="/api/admin/developer-workflow-survey/responses.xlsx">Excel details</a>
-      <a class="button" id="pdf-export" aria-label="Download summary charts in PDF" href="/api/admin/developer-workflow-survey/summary.pdf">PDF charts</a>
+<main>
+  <section class="results-hero" aria-labelledby="page-title">
+    <div class="wrap page-heading">
+      <h1 id="page-title" tabindex="-1">Developer workflow results</h1>
+      <div class="exports" id="exports" hidden>
+        <a class="button" id="excel-export" aria-label="Download respondent details in Excel" href="/api/admin/developer-workflow-survey/responses.xlsx">Excel details</a>
+        <a class="button" id="pdf-export" aria-label="Download summary charts in PDF" href="/api/admin/developer-workflow-survey/summary.pdf">PDF charts</a>
+      </div>
     </div>
-  </div>
+  </section>
+  <div class="wrap main-content">
   <p id="loading" class="empty" role="status">Loading survey results…</p>
   <div id="load-error" class="empty" hidden>
     <p id="load-error-message" role="alert"></p>
@@ -381,6 +390,7 @@
       </form>
     </div>
     <p class="privacy">Only the survey owner can see respondent names and individual answers. Earlier unnamed answers still count in the overall results.</p>
+  </div>
   </div>
 </main>
 <script>
