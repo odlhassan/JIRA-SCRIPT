@@ -1,0 +1,172 @@
+[
+  {
+    "id": "strategy",
+    "section": "New Feature Development",
+    "sectionDescription": "",
+    "question": "When I start working on a new feature, I normally handle the GitHub branch by…",
+    "options": [
+      {
+        "label": "Creating a new GitHub branch for the feature.",
+        "exampleLabel": "Example branch name",
+        "example": "forgot-password"
+      },
+      {
+        "label": "Using an existing GitHub branch.",
+        "exampleLabel": "Example branch name",
+        "example": "all-new-features"
+      },
+      "Other"
+    ]
+  },
+  {
+    "id": "naming",
+    "question": "I normally name my GitHub branches based on…",
+    "multi": true,
+    "options": [
+      {
+        "label": "Feature name",
+        "example": "Forgot Password"
+      },
+      {
+        "label": "Jira epic name",
+        "example": "Forgot Password not found on login page"
+      },
+      {
+        "label": "Specific functionality name",
+        "example": "Send password reset link by email"
+      },
+      "Other"
+    ]
+  },
+  {
+    "id": "revisit_use_cases",
+    "section": "Existing Feature Work",
+    "sectionDescription": "",
+    "question": "I revisit previously created GitHub branches, pull requests or commits when…",
+    "multi": true,
+    "exclusive": "I do not normally need to revisit previous work",
+    "scenario": {
+      "title": "Scenario: Revisiting previous work",
+      "text": "Imagine the Forgot Password feature was released some time ago. A new requirement or a reported issue comes up, and you need to understand what changed previously. You may look for the earlier GitHub branch, pull request or commit to see how the feature was implemented."
+    },
+    "options": [
+      "Developing a new feature",
+      "Working on or enhancing an existing feature",
+      "Fixing a regular bug",
+      "Preparing a production hotfix",
+      "Other",
+      "I do not normally need to revisit previous work"
+    ]
+  },
+  {
+    "id": "frequency",
+    "question": "In situations like this, I need to find the previous GitHub branch, pull request or commit…",
+    "options": [
+      "Daily",
+      "Weekly",
+      "Monthly",
+      "Only when an issue arises",
+      "Never"
+    ]
+  },
+  {
+    "id": "find",
+    "question": "When I look for previous GitHub branches, pull requests or commits, I normally find them by…",
+    "multi": true,
+    "options": [
+      "Searching by GitHub branch or feature name",
+      "Searching by Jira key",
+      "Searching by date",
+      "Searching by owner or using a direct link",
+      "Searching the code",
+      "Other"
+    ]
+  },
+  {
+    "id": "time",
+    "question": "Finding the required GitHub branch, pull request or commit typically takes me…",
+    "options": [
+      "Under 1 minute",
+      "1-5 minutes",
+      "5-15 minutes",
+      "More than 15 minutes",
+      "It varies"
+    ]
+  },
+  {
+    "id": "friction",
+    "question": "When I look for earlier GitHub branches, pull requests or commits, I sometimes face…",
+    "multi": true,
+    "options": [
+      "Inconsistent naming",
+      "Missing Jira reference",
+      "Many GitHub branches or commits",
+      "Unclear ownership",
+      "No difficulties",
+      "Other"
+    ]
+  },
+  {
+    "id": "hotfix",
+    "section": "Production Hotfixes",
+    "sectionDescription": "",
+    "question": "When I work on a hotfix, I normally handle the GitHub branch by…",
+    "options": [
+      "Creating a new GitHub branch for the hotfix.",
+      {
+        "label": "Using a common GitHub branch for all hotfixes.",
+        "example": "all-hotfixes"
+      },
+      {
+        "label": "Committing to the existing feature's GitHub branch without creating a new one.",
+        "example": "forgot-password"
+      },
+      "Other"
+    ]
+  },
+  {
+    "id": "hotfix_naming",
+    "question": "When I create a new GitHub branch for a hotfix, I normally name it based on…",
+    "options": [
+      {
+        "label": "Feature name",
+        "example": "forgot-password-hotfix"
+      },
+      {
+        "label": "Functionality name",
+        "example": "resend-link-hotfix"
+      },
+      "Other",
+      "Not applicable — I do not create a new GitHub branch for hotfixes."
+    ]
+  },
+  {
+    "id": "hotfix_qa",
+    "question": "Before pushing a hotfix to production, I obtain approval from the relevant QA resource.",
+    "options": [
+      "Yes",
+      "No"
+    ]
+  },
+  {
+    "id": "regular_bugfix",
+    "section": "Bug Fixes",
+    "sectionDescription": "Standard planned or non-emergency bug fixes, distinct from production hotfixes.",
+    "question": "When I work on a regular bug fix, I normally handle the GitHub branch by…",
+    "options": [
+      {
+        "label": "Creating a new GitHub branch for the bug fix.",
+        "example": "forgot-password-fix"
+      },
+      {
+        "label": "Using the existing feature's GitHub branch.",
+        "example": "forgot-password"
+      },
+      {
+        "label": "Using a common GitHub branch for multiple bug fixes.",
+        "example": "all-bug-fixes"
+      },
+      "Other"
+    ]
+  }
+]
