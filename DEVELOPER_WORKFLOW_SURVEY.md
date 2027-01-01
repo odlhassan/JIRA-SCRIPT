@@ -12,7 +12,7 @@ The standalone survey is intentionally separate from EPR's existing reports and 
 
 ## Filling out the survey
 
-The form shows one question at a time with its category, position and examples. Select at least one option to continue. Use Back to revisit earlier answers. On the last question, review the named submission notice and select **Submit named response**. The server validates all 11 answers.
+The form shows one question at a time. The category and question position appear above the question, and examples sit beside the relevant choices. Open the scenario for extra context. Select at least one option to continue. Use Back to revisit earlier answers. On the last question, review the named submission notice and select **Submit named response**. The server validates all 11 answers.
 
 ## Reviewing results
 

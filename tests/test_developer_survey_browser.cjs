@@ -9,6 +9,110 @@ const surveyPath = '/developer-workflow-survey.html';
 const ownerPath = '/settings/developer-workflow-survey-results';
 const api = '/api/admin/developer-workflow-survey/';
 
+async function verifySurveyStatus(page) {
+  let releaseRequest;
+  const pending = new Promise(resolve => { releaseRequest = resolve; });
+  await page.route('**/api/developer-workflow-survey/status', async route => {
+    await pending;
+    await route.fulfill({ status: 503, json: { error: 'Survey storage unavailable.' } });
+  }, { times: 1 });
+  const loading = page.locator('#survey-loading');
+  try {
+    await page.goto(base + surveyPath);
+    await loading.waitFor();
+    assert.match(await loading.innerText(), /Checking your EPR account/);
+  } finally {
+    releaseRequest();
+  }
+
+  const error = page.locator('#result.error');
+  await error.waitFor();
+  assert.match(await error.innerText(), /Survey storage unavailable/);
+  assert.equal(await loading.isVisible(), false);
+  assert.equal(await page.locator('.actions').isVisible(), false);
+  assert.equal(await page.locator('.question:visible input:enabled').count(), 0);
+}
+
+async function verifyDashboardStates(page, fixture) {
+  const emptyQuestions = fixture.questions.map(question => ({
+    ...question,
+    options: question.options.map(option => ({ ...option, count: 0 }))
+  }));
+  const emptyResults = {
+    ...fixture,
+    response_count: 0,
+    private_count: 0,
+    questions: emptyQuestions,
+    responses: []
+  };
+  let results = emptyResults;
+  let failNextRequest = true;
+  let releaseRequest;
+  const pending = new Promise(resolve => { releaseRequest = resolve; });
+  await page.route('**' + api + 'dashboard?*', async route => {
+    if (failNextRequest) {
+      failNextRequest = false;
+      await pending;
+      await route.fulfill({ status: 503, json: { error: 'Survey storage unavailable.' } });
+      return;
+    }
+    await route.fulfill({ json: results });
+  });
+
+  const loading = page.locator('#loading');
+  const dashboard = page.locator('#dashboard');
+  const retry = page.getByRole('button', { name: 'Try again' });
+  const summary = page.getByRole('tab', { name: 'Summary' });
+  const individual = page.getByRole('tab', { name: 'Individual' });
+  const experience = page.getByRole('tab', { name: 'Experience' });
+  const compare = page.getByText('Compare experience', { exact: true });
+  const emptyText = 'No survey submissions yet.';
+  try {
+    await page.goto(base + ownerPath);
+    await loading.waitFor();
+    assert.match(await loading.innerText(), /Loading survey results/);
+    assert.equal(await dashboard.isVisible(), false);
+    assert.equal(await retry.isVisible(), false);
+  } finally {
+    releaseRequest();
+  }
+
+  await retry.waitFor();
+  assert.match(await page.getByRole('alert').innerText(), /The survey service could not complete the request/);
+  assert.equal(await loading.isVisible(), false);
+  assert.equal(await dashboard.isVisible(), false);
+  await retry.click();
+  await summary.waitFor();
+  assert.equal(await retry.isVisible(), false);
+  assert(await page.getByRole('heading', { level: 1 }).evaluate(heading => heading === document.activeElement));
+  assert.equal(await page.locator('#metric-total').innerText(), '0');
+  assert.equal(await page.locator('#metric-shared').innerText(), '0');
+  assert.equal(await page.locator('#metric-private').innerText(), '0');
+  assert.equal(await page.locator('#metric-unknown').innerText(), '0');
+  const summaryEmpty = page.locator('#summary-empty');
+  await summaryEmpty.waitFor();
+  assert.equal(await summaryEmpty.innerText(), emptyText);
+  assert.equal(await page.locator('.chart-card:visible').count(), 0);
+  await individual.click();
+  assert.equal(await page.locator('#individual-empty').innerText(), emptyText);
+  await experience.click();
+  assert.equal(await page.locator('#roster-empty').innerText(), emptyText);
+
+  results = { ...emptyResults, response_count: 1, private_count: 1 };
+  await page.reload();
+  await summary.waitFor();
+  await compare.click();
+  await page.getByText(/No named responses yet\. Experience comparisons use named responses/).waitFor();
+
+  const unknown = fixture.responses.find(response => response.group === 'unknown');
+  assert(unknown);
+  results = { ...emptyResults, response_count: 1, responses: [unknown] };
+  await page.reload();
+  await summary.waitFor();
+  await compare.click();
+  await page.getByText(/No named responses have been classified/).waitFor();
+}
+
 async function main() {
   const browser = await chromium.launch({ headless: true });
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
@@ -26,10 +130,10 @@ async function main() {
   const narrow = async () => {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   };
-  async function screenshot(name) {
+  async function screenshot(name, options = {}) {
     if (!artifactDirectory) return;
     await mkdir(artifactDirectory, { recursive: true });
-    await page.screenshot({ path: path.join(artifactDirectory, name + '.png'), animations: 'disabled' });
+    await page.screenshot({ path: path.join(artifactDirectory, name + '.png'), animations: 'disabled', ...options });
   }
   async function exportFile(name, extension) {
     const [download] = await Promise.all([
@@ -47,6 +151,7 @@ async function main() {
     await page.goto(base + surveyPath);
     assert(page.url().includes('/login'));
     await session('b');
+    await verifySurveyStatus(page);
     await page.goto(base + surveyPath);
     const question = page.locator('.question:visible');
     const category = page.locator('.survey-section h2:visible');
@@ -71,17 +176,40 @@ async function main() {
     await question.waitFor();
     await expectStep(1);
     assert.equal(await answered.innerText(), '0 of 11 answered');
-    const hero = await page.locator('.hero').boundingBox();
-    assert(hero && Math.abs(hero.x) < 1 && Math.abs(hero.width - 1366) < 2);
+    const surveyHeading = page.getByRole('heading', { name: 'Developer Workflow Survey', level: 1 });
+    const surveyIntro = page.locator('.survey-intro');
+    assert(await surveyHeading.isVisible());
+    const introBox = await surveyIntro.boundingBox();
+    assert(introBox && introBox.x > 0 && introBox.x + introBox.width < 1366);
+    const example = surveyIntro.locator('details');
+    assert.equal(await example.evaluate(details => details.open), false);
+    await example.locator('summary').click();
+    assert.equal(await example.evaluate(details => details.open), true);
+    await example.locator('summary').click();
+    assert.match(await page.locator('#survey-guidance').innerText(), /Select an option to continue/);
     assert.doesNotMatch(await page.locator('main').innerText(), /New submissions are named|EPR owner-superadmin can view and export your EPR display name/i);
     assert.equal(await page.locator('#share-new-response').count(), 0);
     assert.equal(await submit.isVisible(), false);
     assert(await next.isDisabled());
     assert.equal(await back.isVisible() && await back.isEnabled(), false);
-    await question.scrollIntoViewIfNeeded();
-    await screenshot('survey-desktop');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await screenshot('survey-desktop', { fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await narrow();
+    assert(await surveyHeading.isVisible());
+    await screenshot('survey-mobile', { fullPage: true });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await narrow();
+    const navigationBox = await page.locator('.actions').boundingBox();
+    assert(navigationBox && navigationBox.x >= 0 && navigationBox.x + navigationBox.width <= 320);
+    await page.setViewportSize({ width: 1366, height: 900 });
     await choices.first().check();
     assert(await next.isEnabled());
+    await page.getByRole('button', { name: 'Clear selections' }).click();
+    await page.waitForFunction(() => document.querySelector('#progress').textContent === '0 of 11 answered');
+    assert.equal(await choices.first().isChecked(), false);
+    assert(await next.isDisabled());
+    await choices.first().check();
     await next.click();
     await expectStep(2);
     assert(await question.locator('legend').evaluate(legend => legend === document.activeElement));
@@ -89,8 +217,6 @@ async function main() {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await narrow();
-    await question.scrollIntoViewIfNeeded();
-    await screenshot('survey-mobile');
     await choices.first().check();
     assert(await next.isEnabled());
     await choices.first().uncheck();
@@ -131,10 +257,20 @@ async function main() {
     assert.equal(await next.isVisible(), false);
     assert(await submit.isVisible());
     assert(await submit.isDisabled());
-    assert(await page.locator('#submit-privacy').isVisible());
-    assert.match(await page.locator('#submit-privacy').innerText(), /display name/i);
+    const disclosure = page.locator('#submit-privacy');
+    assert(await disclosure.isVisible());
+    assert.match(await disclosure.innerText(), /display name/i);
     assert.equal(await page.locator('#submit-name').innerText(), 'Fictional test identity');
+    await page.setViewportSize({ width: 320, height: 600 });
+    await question.locator('legend').scrollIntoViewIfNeeded();
+    await narrow();
+    for (const control of [disclosure, submit]) {
+      const bounds = await control.boundingBox();
+      assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320 &&
+        bounds.y >= 0 && bounds.y + bounds.height <= 600);
+    }
     await choices.first().check();
+    await screenshot('survey-mobile-submit');
     await submit.click();
     await page.waitForFunction(() => document.querySelector('#result').textContent.includes('named response has been recorded'));
     assert.equal(await submit.isVisible(), false);
@@ -142,6 +278,7 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#result').textContent.includes('already been recorded'));
     assert.equal(await submit.isVisible(), false);
     assert.equal(await page.getByRole('button', { name: 'Review response sharing' }).isVisible(), false);
+    await page.setViewportSize({ width: 1366, height: 900 });
 
     await session('a');
     const beforeConfirmation = await (await page.request.get(base + api + 'dashboard')).json();
@@ -202,6 +339,7 @@ async function main() {
     assert.match(await page.locator('#chart-note').innerText(), /includes 1 earlier unnamed response/);
     const firstOption = page.locator('.chart-option').first();
     assert.equal(await firstOption.locator('.bar-value strong').innerText(), '66.7%');
+    assert.match(await firstOption.innerText(), /8\s+of\s+12/);
     await screenshot('summary');
 
     await page.getByText('Compare experience', { exact: true }).click();
@@ -268,18 +406,32 @@ async function main() {
     await page.setViewportSize({ width: 390, height: 844 });
     await narrow();
     await summary.click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await screenshot('summary-mobile');
     await page.getByText('Compare experience', { exact: true }).click();
     await narrow();
-    await page.setViewportSize({ width: 390, height: 1160 });
+    await firstOption.scrollIntoViewIfNeeded();
     await screenshot('mobile-comparison');
-    await page.setViewportSize({ width: 390, height: 844 });
     await individual.click();
+    await narrow();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await screenshot('individual-mobile');
+    await experience.click();
+    await narrow();
+    assert(await avery.getByRole('spinbutton').isVisible());
+    assert(await avery.getByText('Team lead', { exact: true }).isVisible());
+    await avery.scrollIntoViewIfNeeded();
+    await screenshot('experience-mobile');
+    await page.setViewportSize({ width: 320, height: 740 });
+    await narrow();
+    await summary.click();
     await narrow();
     await page.goto(base + surveyPath);
     await narrow();
+    await verifyDashboardStates(page, beforeConfirmation);
     assert.deepEqual(errors, []);
     assert.deepEqual(outbound, []);
-    console.log('Browser PASS: survey auth, one-question navigation and answer retention, named submission, earlier confirmation, copy link, all 11 answer charts, comparison, searchable individual answers, roster updates, cutoff recalculation, both downloads, and mobile layout.');
+    console.log('Browser PASS: survey auth, one-question navigation and answer retention, named submission, earlier confirmation, copy link, all 11 answer charts, comparison, searchable individual answers, roster updates, cutoff recalculation, both downloads, responsive layouts, loading, empty states, and retry.');
   } finally {
     await browser.close();
   }

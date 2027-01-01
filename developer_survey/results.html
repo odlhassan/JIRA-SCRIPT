@@ -7,180 +7,260 @@
 <style>
   :root {
     color-scheme: light;
-    --ink: #1e263e;
-    --muted: #545e76;
     --paper: #fff;
-    --background: #f4f5fa;
-    --line: #dfe3ee;
-    --purple: #6333a5;
-    --purple-ink: #532a91;
-    --purple-wash: #f3eafb;
-    --junior: #087c73;
-    --senior: #7542b7;
-    --lead: #a74522;
-    --radius: 15px;
+    --surface: #f5f6f8;
+    --line: #d6dce3;
+    --ink: #17212b;
+    --muted: #465464;
+    --accent: #006b5e;
+    --error: #a4262c;
+    --junior: var(--accent);
+    --senior: #465b73;
+    --lead: #865a18;
+    --radius: 6px;
+    --chart-value-width: 152px;
   }
+
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: var(--background); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/24px system-ui, sans-serif; }
   h1, h2, h3, p { margin: 0; }
-  h1, h2, h3, b, strong { font-weight: 700; }
-  h2 { font-size: 24px; line-height: 1.23; letter-spacing: -.025em; }
-  h3 { font-size: 18px; line-height: 1.4; }
-  a { color: var(--purple-ink); }
+  h1 { font-size: 28px; line-height: 34px; font-weight: 700; }
+  h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
+  h3 { font-size: 16px; line-height: 24px; font-weight: 650; }
+  p { max-width: 70ch; }
+  a { color: var(--accent); }
   input, button, select { font: inherit; }
   button, select { cursor: pointer; }
   button:disabled { cursor: default; opacity: .55; }
-  :focus-visible { outline: 3px solid #bd6300; outline-offset: 3px; }
-  .wrap { width: min(1220px, calc(100% - 64px)); margin-inline: auto; }
-  .topbar { background: #17334f; color: #fff; }
-  .topbar .wrap { min-height: 63px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-  .brand { font-size: 16px; font-weight: 650; }
-  .brand strong { font-size: 20px; }
-  .brand span { margin: 0 7px; color: #adc2d9; }
-  .topbar a { color: #fff; text-decoration: none; font-size: 13px; font-weight: 650; white-space: nowrap; }
-  .topbar a:hover { text-decoration: underline; }
-  .hero {
-    color: #fff;
-    background:
-      radial-gradient(ellipse at 95% 45%, #5b2a85 0%, transparent 61%),
-      linear-gradient(110deg, #201039, #321652 70%, #432069);
-    position: relative;
-    isolation: isolate;
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+
+  .topbar { border-bottom: 1px solid var(--line); }
+  .topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+  .brand { font-size: 14px; line-height: 20px; color: var(--muted); }
+  .brand strong { color: var(--ink); }
+  .brand span { margin-inline: 4px; }
+  .topbar a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 650;
+    white-space: nowrap;
+    text-underline-offset: .18em;
   }
-  .hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, #ff9f55, #52e2aa 55%, #964fee); }
-  .hero::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    opacity: .22;
-    background: radial-gradient(circle, #cda7fa 1px, transparent 1.2px) right center / 19px 19px;
-    mask-image: linear-gradient(90deg, transparent 57%, #000);
-  }
-  .hero .wrap { padding-block: 35px 41px; display: flex; align-items: end; justify-content: space-between; gap: 32px; }
-  .eyebrow { display: flex; align-items: center; gap: 9px; color: #b6f3ca; font-size: 12px; font-weight: 700; letter-spacing: .105em; text-transform: uppercase; }
-  .eyebrow::before { content: ""; width: 8px; height: 8px; background: #79e1ae; border-radius: 50%; }
-  h1 { margin: 7px 0 9px; font-size: clamp(32px, 4.4vw, 49px); line-height: 1.08; letter-spacing: -.05em; }
-  .hero p { color: #eee3f8; font-size: 16px; }
-  .exports { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+  main.wrap { padding-block: 24px 48px; }
+  .page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 24px; }
+  .exports, .roster-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .button {
-    display: inline-flex; justify-content: center; align-items: center; gap: 9px;
-    min-height: 42px; padding: 8px 14px; background: var(--paper); color: var(--ink);
-    border: 1px solid #cad1e0; border-radius: 8px; text-decoration: none; font-weight: 650;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 12px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    text-decoration: none;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 650;
   }
-  .button:hover:not(:disabled) { background: #f0edf7; border-color: #9a80bb; }
-  .button.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
-  .button.primary:hover:not(:disabled) { background: var(--purple-ink); }
-  .exports .button { background: #ffffff16; border-color: #dac0f277; color: #fff; font-size: 13px; }
-  .exports .button:hover { background: #ffffff32; }
-  .exports .button:last-child { background: #fff; color: #402468; border-color: #fff; }
-  .exports .button:last-child:hover { background: #f0e5fc; }
-  main.wrap { padding-block: 24px 55px; }
-  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 21px; }
-  .metric { margin: 0; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 11px 16px 14px; display: grid; }
-  .metric:first-child { background: #f9f4fe; border-color: #dfd0f1; }
-  .metric dt { color: var(--muted); font-size: 13px; font-weight: 650; }
-  .metric dd { grid-row: 1; margin: 0; font-size: 31px; line-height: 1.22; letter-spacing: -.035em; font-weight: 720; font-variant-numeric: tabular-nums; }
-  .metric:first-child dd { color: var(--purple-ink); }
-  .confirmation-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #dfd0f1; background: #f9f4fe; border-radius: 10px; color: #514362; font-size: 13px; }
-  .confirmation-note .button { min-height: 36px; flex-shrink: 0; }
+  .button:hover:not(:disabled) { background: var(--surface); }
+  .button.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+  .button.primary:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 12px 0;
+    margin-bottom: 16px;
+    border-block: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .metric { display: grid; gap: 4px; margin: 0; padding-inline: 16px; }
+  .metric + .metric { border-inline-start: 1px solid var(--line); }
+  .metric dt { color: var(--muted); font-size: 14px; line-height: 20px; }
+  .metric dd { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .confirmation-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+    padding: 8px 0 16px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
   .confirmation-note label { display: grid; width: 100%; gap: 4px; }
-  #copy-status:not(.sr-only) { width: 100%; }
-  .tabs { display: flex; gap: 6px; border-bottom: 1px solid #cfd5e4; }
-  [role="tab"] { background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent; padding: 12px 16px 10px; font-weight: 650; }
-  [role="tab"][aria-selected="true"] { color: var(--purple-ink); border-color: var(--purple); }
-  [role="tab"]:hover { color: var(--purple-ink); background: #eeebf6; }
-  [role="tabpanel"] { padding-top: 21px; }
-  .section-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 14px; }
+  #copy-status:not(.sr-only) { flex-basis: 100%; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+  [role="tab"] {
+    min-height: 44px;
+    padding: 8px 16px;
+    background: transparent;
+    color: var(--muted);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 650;
+  }
+  [role="tab"][aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+  [role="tab"]:hover { color: var(--accent); background: var(--surface); }
+  [role="tabpanel"] { padding-top: 24px; }
+  .section-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; }
   .section-heading p, .muted { color: var(--muted); }
   .section-heading h2 { margin-bottom: 4px; }
-  .switch { display: flex; border: 1px solid #d7d6e8; border-radius: 10px; padding: 3px; margin: 0; background: #eae8f5; min-inline-size: 0; }
+  .switch { display: flex; padding: 0; margin: 0; border: 0; min-inline-size: 0; }
   .switch label { cursor: pointer; }
-  .switch span { display: block; padding: 7px 12px; color: #454361; font-size: 13px; font-weight: 650; border-radius: 7px; }
-  .switch :checked + span { background: #fff; box-shadow: 0 1px 4px #30175426; color: var(--purple-ink); }
-  .switch :focus-visible + span { outline: 3px solid #bd6300; outline-offset: 2px; }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-  .insight { color: #514362; background: #f0eafb; border: 1px solid #e2d7f2; border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; font-size: 13px; }
-  .cohorts { display: flex; flex-wrap: wrap; gap: 7px 10px; margin-bottom: 8px; }
-  .badge { display: inline-flex; align-items: center; gap: 7px; border-radius: 99px; padding: 3px 10px; background: #f0edf6; color: #504568; white-space: nowrap; font-size: 12px; font-weight: 650; vertical-align: middle; }
-  .badge::before { content: ""; border-radius: 50%; width: 8px; height: 8px; background: currentColor; flex: none; }
-  .badge.junior { background: #e1f5ee; color: #07685e; }
-  .badge.senior { background: #f1e7fb; color: #5f3292; }
-  .badge.lead { background: #faeee4; color: #943d1f; }
-  .badge.unknown { background: #eaeef5; color: #49546c; }
-  .cards { display: grid; gap: 14px; }
-  .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 3px 10px #24204406; padding: 19px 23px 20px; min-width: 0; }
-  .question-title { display: flex; align-items: start; gap: 11px; }
-  .question-number { flex: none; min-width: 34px; text-align: center; padding: 3px 6px; border-radius: 7px; background: var(--purple-wash); color: var(--purple-ink); font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
-  .question-meta { margin: 5px 0 12px 45px; font-size: 12px; color: var(--muted); }
+  .switch span {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--muted);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 650;
+  }
+  .switch label:first-of-type span { border-radius: var(--radius) 0 0 var(--radius); }
+  .switch label:last-of-type span { border-radius: 0 var(--radius) var(--radius) 0; border-inline-start: 0; }
+  .switch :checked + span { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+  .switch :focus-visible + span { position: relative; outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .chart-context { margin-bottom: 16px; color: var(--muted); font-size: 14px; line-height: 20px; }
+  .cohorts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; }
+  .cohorts .group-label { font-variant-numeric: tabular-nums; }
+  .group-label { color: var(--muted); font-weight: 650; }
+  .group-label.junior, .bar-label.junior { color: var(--junior); }
+  .group-label.senior, .bar-label.senior { color: var(--senior); }
+  .group-label.lead, .bar-label.lead { color: var(--lead); }
+
+  .chart-card, .answer-card { padding-block: 16px 24px; border-top: 1px solid var(--line); }
+  .question-title { display: flex; gap: 8px; max-width: 70ch; }
+  .question-number { flex: 0 0 3ch; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .question-meta { margin: 4px 0 12px; font-size: 14px; line-height: 20px; color: var(--muted); }
   .chart-option { padding-block: 8px; }
-  .chart-option + .chart-option { border-top: 1px solid #eceef5; }
-  .option-title { display: block; margin: 0 0 4px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
-  .bar-row { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: center; gap: 11px; margin: 4px 0; min-height: 20px; }
-  .bar-row.cohort { grid-template-columns: 66px minmax(0, 1fr) 104px; }
-  .bar-label { font-size: 12px; font-weight: 650; }
-  .bar-track { height: 9px; border-radius: 99px; background: #ebeaf2; overflow: hidden; }
-  .bar-fill { display: block; height: 100%; background: var(--purple); border-radius: inherit; }
+  .chart-option + .chart-option { border-top: 1px solid var(--line); }
+  .option-title { display: block; margin-bottom: 4px; overflow-wrap: anywhere; font-weight: 650; }
+  .bar-row { display: grid; grid-template-columns: minmax(0, 1fr) var(--chart-value-width); align-items: center; gap: 12px; min-height: 24px; }
+  .bar-row.cohort { grid-template-columns: 80px minmax(0, 1fr) var(--chart-value-width); }
+  .bar-label { font-size: 14px; line-height: 20px; font-weight: 650; }
+  .bar-track { height: 8px; background: var(--surface); overflow: hidden; }
+  .bar-fill { display: block; height: 100%; background: var(--accent); }
   .bar-fill.junior { background: var(--junior); }
   .bar-fill.senior { background: var(--senior); }
   .bar-fill.lead { background: var(--lead); }
-  .bar-value { display: flex; justify-content: flex-end; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .bar-value strong { color: var(--ink); min-width: 44px; }
-  .filter { display: grid; gap: 4px; width: min(100%, 305px); font-size: 13px; font-weight: 650; }
-  .text-field { width: 100%; min-height: 38px; background: #fff; border: 1px solid #bfc7d9; border-radius: 7px; padding: 7px 10px; color: var(--ink); }
-  .text-field::placeholder { color: #687187; }
-  .individual-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-  .individual-nav select { text-overflow: ellipsis; }
-  .individual-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; margin: 12px 0; color: var(--muted); font-size: 13px; }
-  .answer-card ul { margin: 8px 0 0; padding-left: 28px; }
-  .answer-card li { overflow-wrap: anywhere; white-space: pre-wrap; margin-block: 3px; }
-  .empty { color: var(--muted); border: 1px dashed #bfc7d8; border-radius: var(--radius); background: #fff; padding: 19px 20px; margin-block: 12px; }
-  .rule-card { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
-  .rule-card > div:first-child { flex: 1 1 310px; }
-  .rule-card form { display: flex; align-items: end; gap: 8px; }
-  .rule-card .filter { width: auto; }
-  .rule-card input { width: 100%; max-width: 147px; }
-  .roster-tools { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 16px; margin-bottom: 13px; }
-  .roster-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .table-scroll { overflow-x: auto; margin: 0 -2px; padding: 2px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 9px 10px; vertical-align: middle; }
-  thead th { background: #f1edf7; color: #4b3c64; font-size: 13px; font-weight: 650; }
-  thead th:first-child { border-radius: 7px 0 0 7px; }
-  thead th:last-child { border-radius: 0 7px 7px 0; }
-  tbody tr + tr { border-top: 1px solid #e8eaf3; }
-  tbody th { min-width: 116px; width: 46%; font-size: 14px; overflow-wrap: anywhere; }
-  tbody .text-field { width: 82px; }
-  input[type="checkbox"] { accent-color: var(--purple); width: 20px; height: 20px; margin: 4px; vertical-align: middle; cursor: pointer; }
-  .inline-status { color: var(--muted); font-size: 13px; margin-top: 7px; min-height: 20px; }
-  .inline-status.error { color: #942d28; font-weight: 650; }
-  .privacy { color: var(--muted); border-top: 1px solid var(--line); padding-top: 15px; margin-top: 21px; font-size: 13px; }
-  @media (max-width: 800px) {
-    .wrap { width: calc(100% - 40px); }
-    .hero .wrap { display: grid; gap: 18px; padding-block: 28px; }
+  .bar-value {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7ch;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
   }
-  @media (max-width: 520px) {
-    .wrap { width: calc(100% - 28px); }
-    .topbar .wrap { min-height: 54px; gap: 8px; }
-    .brand, .topbar a { font-size: 12px; }
-    .brand strong { font-size: 17px; }
-    .brand span { margin-inline: 4px; }
-    .hero p { font-size: 14px; }
+  .bar-value strong { color: var(--ink); }
+
+  .filter { display: grid; gap: 4px; width: min(100%, 304px); font-size: 14px; line-height: 20px; font-weight: 650; }
+  .text-field {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    font: 400 16px/24px system-ui, sans-serif;
+  }
+  .text-field::placeholder { color: var(--muted); }
+  .text-field[aria-invalid="true"] { border-color: var(--error); }
+  .individual-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: min(100%, 560px); }
+  .individual-nav select { text-overflow: ellipsis; }
+  .individual-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-block: 12px 16px; color: var(--muted); font-size: 14px; line-height: 20px; }
+  .answer-card ul { margin: 8px 0 0; padding-left: 32px; max-width: 70ch; }
+  .answer-card li { overflow-wrap: anywhere; white-space: pre-wrap; margin-block: 4px; }
+  .answer-card p { margin-top: 8px; }
+  .empty { padding: 16px 0; border-top: 1px solid var(--line); color: var(--muted); }
+  #load-error .button { margin-top: 12px; }
+  #load-error-message { color: var(--error); }
+
+  .threshold-settings { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 24px; padding-block: 16px; border-block: 1px solid var(--line); }
+  .threshold-settings > div:first-child { flex: 1 1 304px; }
+  .threshold-settings form { display: flex; align-items: end; gap: 8px; }
+  .threshold-settings .filter { width: 112px; }
+  .threshold-settings .inline-status { flex-basis: 100%; }
+  .roster-tools { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 16px; margin-block: 16px 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 12px; vertical-align: middle; }
+  thead th { background: var(--surface); color: var(--muted); font-size: 14px; line-height: 20px; font-weight: 650; }
+  tbody tr { border-bottom: 1px solid var(--line); }
+  tbody th { width: 45%; font-weight: 650; overflow-wrap: anywhere; }
+  tbody .text-field { width: 96px; font-variant-numeric: tabular-nums; }
+  .roster-field-label { display: none; }
+  .lead-toggle { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; cursor: pointer; }
+  .lead-toggle input { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; cursor: pointer; }
+  .inline-status { color: var(--muted); font-size: 14px; line-height: 20px; margin-top: 8px; }
+  .inline-status.error { color: var(--error); font-weight: 650; }
+  .privacy { max-width: none; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; margin-top: 24px; font-size: 14px; line-height: 20px; }
+
+  @media (max-width: 600px) {
+    .wrap { width: calc(100% - 32px); }
     main.wrap { padding-top: 16px; }
-    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-    .metric { padding: 8px 10px; }
-    .metric dd { font-size: 26px; }
-    [role="tab"] { flex: 1; padding-inline: 9px; }
-    .card { padding: 14px; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
+    .metric:nth-child(odd) { border-inline-start: 0; }
+    [role="tab"] { flex: 1; padding-inline: 4px; }
     .individual-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .individual-nav select { grid-row: 1; grid-column: 1 / -1; }
-    .bar-row, .bar-row.cohort { gap: 7px; }
-    .bar-row { grid-template-columns: minmax(0, 1fr) 91px; }
-    .bar-row.cohort { grid-template-columns: 59px minmax(0, 1fr) 91px; }
-    .bar-value { gap: 5px; }
-    th, td { padding: 7px 5px; }
-    tbody .text-field { width: 60px; }
+    .bar-row.cohort { grid-template-columns: minmax(0, 1fr) var(--chart-value-width); gap: 4px 8px; margin-bottom: 8px; }
+    .bar-row.cohort .bar-track { grid-area: 2 / 1 / 3 / -1; }
+    .bar-row.cohort .bar-value { grid-area: 1 / 2 / 2 / 3; }
+
+    #roster-table table, #roster-table tbody { display: block; }
+    #roster-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+    #roster-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding-block: 12px; }
+    #roster-table tbody tr:first-child { border-top: 1px solid var(--line); }
+    #roster-table tr > * { min-width: 0; width: auto; padding: 0; }
+    #roster-table tbody th, .roster-group { grid-column: 1 / -1; }
+    .roster-field-label { display: block; color: var(--muted); font-size: 14px; line-height: 20px; font-weight: 650; }
+    .roster-years .roster-field-label, .roster-lead .roster-field-label { margin-bottom: 4px; }
+    .roster-years .text-field { width: 100%; }
+    .lead-toggle { flex-wrap: wrap; width: 100%; gap: 0; }
+    .lead-toggle span { width: 100%; }
+    .lead-toggle input { margin-block: 12px; }
+    .roster-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
   }
 </style>
 </head>
@@ -188,23 +268,17 @@
 <header class="topbar">
   <div class="wrap">
     <div class="brand"><strong>EPR</strong><span>/</span>Workflow Discovery</div>
-    <a href="/developer-workflow-survey.html">View survey <span aria-hidden="true">↗</span></a>
+    <a href="/developer-workflow-survey.html">View survey</a>
   </div>
 </header>
-<div class="hero">
-  <div class="wrap">
-    <div>
-      <div class="eyebrow">Survey owner</div>
-      <h1>Developer workflow results</h1>
-      <p>Explore how developers work and compare practices across experience levels.</p>
-    </div>
+<main class="wrap">
+  <div class="page-heading">
+    <h1 id="page-title" tabindex="-1">Developer workflow results</h1>
     <div class="exports" id="exports" hidden>
-      <a class="button" id="excel-export" aria-label="Download respondent details in Excel" href="/api/admin/developer-workflow-survey/responses.xlsx"><span aria-hidden="true">↓</span> Excel details</a>
-      <a class="button" id="pdf-export" aria-label="Download summary charts in PDF" href="/api/admin/developer-workflow-survey/summary.pdf"><span aria-hidden="true">↓</span> PDF charts</a>
+      <a class="button" id="excel-export" aria-label="Download respondent details in Excel" href="/api/admin/developer-workflow-survey/responses.xlsx">Excel details</a>
+      <a class="button" id="pdf-export" aria-label="Download summary charts in PDF" href="/api/admin/developer-workflow-survey/summary.pdf">PDF charts</a>
     </div>
   </div>
-</div>
-<main class="wrap">
   <p id="loading" class="empty" role="status">Loading survey results…</p>
   <div id="load-error" class="empty" hidden>
     <p id="load-error-message" role="alert"></p>
@@ -239,11 +313,12 @@
           <label><input class="sr-only" type="radio" name="chart-mode" value="experience"><span>Compare experience</span></label>
         </fieldset>
       </div>
-      <div class="insight">
+      <div class="chart-context" id="chart-context">
         <div id="cohort-legend" class="cohorts" hidden></div>
         <p id="chart-note"></p>
       </div>
-      <div class="cards" id="charts"></div>
+      <p class="empty" id="summary-empty" role="status" hidden></p>
+      <div id="charts"></div>
     </div>
     <div id="individual" role="tabpanel" aria-labelledby="tab-individual" tabindex="0" hidden>
       <div class="section-heading">
@@ -252,24 +327,22 @@
           <input class="text-field" id="respondent-search" type="search" placeholder="Search by name">
         </label>
       </div>
-      <div id="individual-empty" class="empty" hidden></div>
+      <div id="individual-empty" class="empty" role="status" hidden></div>
       <div id="individual-results" hidden>
-        <div class="card">
-          <div class="individual-nav">
-            <button type="button" class="button" id="previous-response">← Previous</button>
-            <select class="text-field" aria-label="Respondent" id="respondent"></select>
-            <button type="button" class="button" id="next-response">Next →</button>
-          </div>
-          <div class="individual-meta" id="respondent-meta" aria-live="polite"></div>
+        <div class="individual-nav">
+          <button type="button" class="button" id="previous-response">Previous</button>
+          <select class="text-field" aria-label="Respondent" id="respondent"></select>
+          <button type="button" class="button" id="next-response">Next</button>
         </div>
-        <div class="cards" id="answers" style="margin-top:14px"></div>
+        <div class="individual-meta" id="respondent-meta" aria-live="polite"></div>
+        <div id="answers"></div>
       </div>
     </div>
     <div id="experience" role="tabpanel" aria-labelledby="tab-experience" tabindex="0" hidden>
       <div class="section-heading">
         <div><h2>Experience roster</h2><p>Enter years of experience and mark team leads for named respondents.</p></div>
       </div>
-      <div class="card rule-card">
+      <div class="threshold-settings">
         <div><h3>Senior threshold</h3><p id="group-rule" class="muted"></p></div>
         <form id="threshold-form">
           <label class="filter" for="senior-years">Minimum years
@@ -279,28 +352,33 @@
         </form>
         <p class="inline-status" id="threshold-status" role="status" hidden></p>
       </div>
-      <div class="card">
-        <form id="roster-form">
-          <div class="roster-tools">
-            <label class="filter" for="roster-search">Find a respondent
-              <input class="text-field" id="roster-search" type="search" placeholder="Search by name">
-            </label>
-            <div class="roster-actions">
-              <button type="button" class="button" id="discard-edits" disabled>Discard edits</button>
-              <button type="submit" class="button primary" id="save-edits" disabled>Save changes</button>
-            </div>
+      <form id="roster-form">
+        <div class="roster-tools">
+          <label class="filter" for="roster-search">Find a respondent
+            <input class="text-field" id="roster-search" type="search" placeholder="Search by name">
+          </label>
+          <div class="roster-actions">
+            <button type="button" class="button" id="discard-edits" disabled>Discard edits</button>
+            <button type="submit" class="button primary" id="save-edits" disabled>Save changes</button>
           </div>
-          <div id="roster-empty" class="empty" hidden></div>
-          <div class="table-scroll" id="roster-table" hidden>
-            <table>
-              <caption class="sr-only">Experience roster for named respondents</caption>
-              <thead><tr><th scope="col">Respondent</th><th scope="col">Years</th><th scope="col">Team lead</th><th scope="col">Group</th></tr></thead>
-              <tbody id="roster-rows"></tbody>
-            </table>
-          </div>
-          <p class="inline-status" id="roster-status" role="status"></p>
-        </form>
-      </div>
+        </div>
+        <div id="roster-empty" class="empty" role="status" hidden></div>
+        <div id="roster-table" hidden>
+          <table role="table">
+            <caption class="sr-only">Experience roster for named respondents</caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Respondent</th>
+                <th scope="col" role="columnheader">Years of experience</th>
+                <th scope="col" role="columnheader">Team lead</th>
+                <th scope="col" role="columnheader">Group</th>
+              </tr>
+            </thead>
+            <tbody id="roster-rows" role="rowgroup"></tbody>
+          </table>
+        </div>
+        <p class="inline-status" id="roster-status" role="status"></p>
+      </form>
     </div>
     <p class="privacy">Only the survey owner can see respondent names and individual answers. Earlier unnamed answers still count in the overall results.</p>
   </div>
@@ -311,6 +389,7 @@
 const API = '/api/admin/developer-workflow-survey/';
 const GROUPS = { junior: 'Junior', senior: 'Senior', lead: 'Team lead', unknown: 'Experience missing' };
 const COMPARISON_GROUPS = ['junior', 'senior', 'lead'];
+const EMPTY_SUBMISSIONS = 'No survey submissions yet.';
 const EMPTY_NAMED = 'There are no named responses yet.';
 const number = new Intl.NumberFormat();
 const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
@@ -331,8 +410,8 @@ function node(tag, text, className) {
   return element;
 }
 
-function groupBadge(group, suffix = '') {
-  return node('span', GROUPS[group] + suffix, 'badge ' + group);
+function groupLabel(group, suffix = '') {
+  return node('span', GROUPS[group] + suffix, 'group-label ' + group);
 }
 
 function groupFor(years, lead) {
@@ -343,7 +422,7 @@ function groupFor(years, lead) {
 
 function questionHeading(question, index) {
   const heading = node('h3', undefined, 'question-title');
-  const questionNumber = node('span', String(index + 1).padStart(2, '0'), 'question-number');
+  const questionNumber = node('span', number.format(index + 1) + '.', 'question-number');
   questionNumber.setAttribute('aria-hidden', 'true');
   heading.append(questionNumber, node('span', question.question));
   return heading;
@@ -371,7 +450,7 @@ function renderMetrics() {
 
 function chartBar(group, count, denominator) {
   const row = node('div', undefined, 'bar-row' + (group ? ' cohort' : ''));
-  if (group) row.append(node('span', GROUPS[group], 'bar-label'));
+  if (group) row.append(node('span', GROUPS[group], 'bar-label ' + group));
   const percentage = denominator ? 100 * count / denominator : null;
   const track = node('div', undefined, 'bar-track');
   track.setAttribute('aria-hidden', 'true');
@@ -379,8 +458,8 @@ function chartBar(group, count, denominator) {
   fill.style.width = (percentage || 0) + '%';
   track.append(fill);
   const value = node('span', undefined, 'bar-value');
-  const countLabel = node('span', number.format(count));
-  countLabel.append(node('span', count === 1 ? ' selection, ' : ' selections, ', 'sr-only'));
+  const countLabel = node('span', number.format(count) + ' of ' + number.format(denominator));
+  countLabel.append(node('span', ' respondents, ', 'sr-only'));
   const percentLabel = node('strong', percentage === null ? '—' : decimal.format(percentage) + '%');
   if (percentage === null) {
     percentLabel.replaceChildren(node('span', 'No respondents in this group', 'sr-only'), node('span', '—'));
@@ -408,12 +487,18 @@ function experienceTotals() {
 
 function renderSummary() {
   const groupStats = comparison ? experienceTotals() : null;
+  const anyClassified = comparison && COMPARISON_GROUPS.some(group => groupStats[group].size);
+  const hasResponses = data.response_count > 0;
+  const showCharts = hasResponses && (!comparison || anyClassified);
   $('summary-description').textContent = comparison
     ? 'Selections as a share of respondents in each experience group.'
     : 'Selections as a share of everyone who submitted the survey.';
+  $('chart-context').hidden = !showCharts;
   $('cohort-legend').hidden = !comparison;
   if (comparison) {
-    $('cohort-legend').replaceChildren(...COMPARISON_GROUPS.map(group => groupBadge(group, ' · ' + groupStats[group].size)));
+    $('cohort-legend').replaceChildren(...COMPARISON_GROUPS.map(group =>
+      groupLabel(group, ' · ' + number.format(groupStats[group].size))
+    ));
   }
   const unknown = data.responses.filter(response => response.group === 'unknown').length;
   $('chart-note').textContent = comparison
@@ -423,18 +508,22 @@ function renderSummary() {
     : 'Overall includes ' + plural(data.private_count, 'earlier unnamed response') +
       '. People may pick multiple options on some questions, so their percentages can add up to more than 100%.';
 
-  const anyResponses = comparison
-    ? COMPARISON_GROUPS.some(group => groupStats[group].size)
-    : data.response_count > 0;
-  if (!anyResponses) {
-    $('charts').replaceChildren(node('p', comparison
-      ? 'No experience groups have responses yet. Enter experience in the roster to compare named responses.'
-      : 'Results will appear here after the first survey submission.', 'empty'));
+  const empty = $('summary-empty');
+  empty.hidden = showCharts;
+  if (!showCharts) {
+    if (!hasResponses) {
+      empty.textContent = EMPTY_SUBMISSIONS;
+    } else if (!data.responses.length) {
+      empty.textContent = 'No named responses yet. Experience comparisons use named responses.';
+    } else {
+      empty.textContent = 'No named responses have been classified. Enter experience or mark a team lead in the roster to compare groups.';
+    }
+    $('charts').replaceChildren();
     return;
   }
 
   const cards = data.questions.map((question, index) => {
-    const card = node('article', undefined, 'card chart-card');
+    const card = node('article', undefined, 'chart-card');
     const heading = questionHeading(question, index);
     heading.id = 'chart-title-' + index;
     card.setAttribute('aria-labelledby', heading.id);
@@ -463,6 +552,11 @@ function peopleMatching(inputId) {
   return data.responses.filter(response => nameKey(displayName(response)).includes(query));
 }
 
+function emptyRespondentMessage() {
+  if (!data.response_count) return EMPTY_SUBMISSIONS;
+  return data.responses.length ? 'No respondents match your search.' : EMPTY_NAMED;
+}
+
 function renderIndividual() {
   visibleIndividuals = peopleMatching('respondent-search');
   const hasResults = visibleIndividuals.length > 0;
@@ -472,7 +566,7 @@ function renderIndividual() {
   if (!hasResults) {
     $('answers').replaceChildren();
     $('respondent').replaceChildren();
-    $('individual-empty').textContent = data.responses.length ? 'No respondents match your search.' : EMPTY_NAMED;
+    $('individual-empty').textContent = emptyRespondentMessage();
     return;
   }
 
@@ -494,12 +588,12 @@ function renderAnswer() {
   $('next-response').disabled = index === visibleIndividuals.length - 1;
   $('respondent-meta').replaceChildren(
     node('span', 'Response ' + (index + 1) + ' of ' + visibleIndividuals.length),
-    groupBadge(response.group, response.years === null ? '' : ' · ' + plural(response.years, 'year'))
+    groupLabel(response.group, response.years === null ? '' : ' · ' + plural(response.years, 'year'))
   );
 
   const answers = new Map(response.answers.map(answer => [answer.id, answer]));
   const cards = data.questions.map((question, questionIndex) => {
-    const card = node('article', undefined, 'card answer-card');
+    const card = node('article', undefined, 'answer-card');
     card.append(questionHeading(question, questionIndex));
     const answer = answers.get(question.id);
     if (!answer?.options.length) {
@@ -556,7 +650,7 @@ function renderRoster() {
   $('roster-search').disabled = data.responses.length === 0;
   $('roster-empty').hidden = people.length > 0;
   $('roster-table').hidden = people.length === 0;
-  $('roster-empty').textContent = data.responses.length ? 'No respondents match your search.' : EMPTY_NAMED;
+  $('roster-empty').textContent = people.length ? '' : emptyRespondentMessage();
   const rows = people.map(response => {
     const draft = drafts.get(response.id);
     const respondentName = displayName(response);
@@ -572,19 +666,36 @@ function renderRoster() {
     lead.type = 'checkbox';
     lead.checked = draft ? draft.lead : response.lead;
     lead.setAttribute('aria-label', 'Team lead for ' + respondentName);
-    const groupCell = node('td');
+    const groupCell = node('td', undefined, 'roster-group');
+    const group = groupLabel('unknown');
+    const groupCaption = node('span', 'Group', 'roster-field-label');
+    groupCaption.setAttribute('aria-hidden', 'true');
     const currentYears = draft ? draft.years : response.years;
     years.setAttribute('aria-invalid', String(invalidYears(currentYears)));
-    groupCell.append(groupBadge(invalidYears(currentYears) ? 'unknown' : groupFor(currentYears, lead.checked)));
+    groupCell.append(groupCaption, group);
     const row = node('tr');
+    row.setAttribute('role', 'row');
     const name = node('th', respondentName);
     name.scope = 'row';
+    name.setAttribute('role', 'rowheader');
     for (const field of [years, lead]) field.disabled = saving || settingThreshold;
-    const yearsCell = node('td');
-    const leadCell = node('td');
-    yearsCell.append(years);
-    leadCell.append(lead);
+    const yearsCell = node('td', undefined, 'roster-years');
+    const leadCell = node('td', undefined, 'roster-lead');
+    for (const cell of [yearsCell, leadCell, groupCell]) cell.setAttribute('role', 'cell');
+    const yearsLabel = node('label');
+    yearsLabel.append(node('span', 'Years of experience', 'roster-field-label'), years);
+    yearsCell.append(yearsLabel);
+    const leadLabel = node('label', undefined, 'lead-toggle');
+    leadLabel.append(node('span', 'Team lead', 'roster-field-label'), lead);
+    leadCell.append(leadLabel);
     row.append(name, yearsCell, leadCell, groupCell);
+
+    function updateGroup(years, invalid) {
+      const name = invalid ? 'unknown' : groupFor(years, lead.checked);
+      group.textContent = GROUPS[name];
+      group.className = 'group-label ' + name;
+    }
+    updateGroup(currentYears, invalidYears(currentYears));
 
     function edit() {
       const nextYears = parseYears(years.value, years.validity.badInput);
@@ -595,7 +706,7 @@ function renderRoster() {
       }
       const invalid = invalidYears(nextYears);
       years.setAttribute('aria-invalid', String(invalid));
-      groupCell.replaceChildren(groupBadge(invalid ? 'unknown' : groupFor(nextYears, lead.checked)));
+      updateGroup(nextYears, invalid);
       showInlineStatus('roster-status', drafts.size ? plural(drafts.size, 'respondent') + ' with unsaved edits.' : '');
       syncEditControls();
     }
@@ -634,7 +745,7 @@ function updateSurveyViews() {
   renderRoster();
 }
 
-async function load() {
+async function load(moveFocus = false) {
   $('load-error').hidden = true;
   $('loading').hidden = false;
   try {
@@ -642,9 +753,11 @@ async function load() {
     updateSurveyViews();
     $('exports').hidden = false;
     $('dashboard').hidden = false;
+    if (moveFocus) $('page-title').focus();
   } catch (error) {
     $('load-error-message').textContent = error.message;
     $('load-error').hidden = false;
+    if (moveFocus) $('retry-load').focus();
   } finally {
     $('loading').hidden = true;
   }
@@ -762,7 +875,7 @@ $('threshold-form').addEventListener('submit', async event => {
   }
 });
 
-$('retry-load').addEventListener('click', load);
+$('retry-load').addEventListener('click', () => load(true));
 $('copy-survey-link').addEventListener('click', async () => {
   const url = document.querySelector('.topbar a').href;
   $('copy-status').textContent = '';
