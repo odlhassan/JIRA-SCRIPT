@@ -48,19 +48,92 @@ async function main() {
     assert(page.url().includes('/login'));
     await session('b');
     await page.goto(base + surveyPath);
-    await page.waitForSelector('.question');
-    assert.equal(await page.locator('.question').count(), 11);
-    assert.equal(await page.locator('.survey-section').count(), 4);
+    const question = page.locator('.question:visible');
+    const category = page.locator('.survey-section h2:visible');
+    const step = page.locator('#step-progress');
+    const answered = page.locator('#progress');
+    const next = page.getByRole('button', { name: 'Next', exact: true });
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    const submit = page.getByRole('button', { name: 'Submit named response' });
+    const choices = question.locator('.option input');
+    const categories = [
+      'New Feature Development', 'New Feature Development', 'Existing Feature Work',
+      'Existing Feature Work', 'Existing Feature Work', 'Existing Feature Work',
+      'Existing Feature Work', 'Production Hotfixes', 'Production Hotfixes',
+      'Production Hotfixes', 'Bug Fixes'
+    ];
+    async function expectStep(number) {
+      assert.equal(await question.count(), 1);
+      assert.equal(await step.innerText(), `Question ${number} of 11`);
+      assert.equal(await category.innerText(), categories[number - 1]);
+    }
+
+    await question.waitFor();
+    await expectStep(1);
+    assert.equal(await answered.innerText(), '0 of 11 answered');
     const hero = await page.locator('.hero').boundingBox();
     assert(hero && Math.abs(hero.x) < 1 && Math.abs(hero.width - 1366) < 2);
     assert.match(await page.locator('main').innerText(), /display name/i);
     assert.equal(await page.locator('#share-new-response').count(), 0);
-    const submit = page.getByRole('button', { name: 'Submit named response' });
-    await submit.click();
-    assert.match(await page.locator('#result').innerText(), /Please answer question 1/);
-    for (const question of await page.locator('.question').all()) {
-      await question.locator('input[type=checkbox]').first().check();
+    assert.equal(await submit.isVisible(), false);
+    assert(await next.isDisabled());
+    assert.equal(await back.isVisible() && await back.isEnabled(), false);
+    await question.scrollIntoViewIfNeeded();
+    await screenshot('survey-desktop');
+    await choices.first().check();
+    assert(await next.isEnabled());
+    await next.click();
+    await expectStep(2);
+    assert(await question.locator('legend').evaluate(legend => legend === document.activeElement));
+    assert(await next.isDisabled());
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await narrow();
+    await question.scrollIntoViewIfNeeded();
+    await screenshot('survey-mobile');
+    await choices.first().check();
+    assert(await next.isEnabled());
+    await choices.first().uncheck();
+    assert(await next.isDisabled());
+    assert.equal(await answered.innerText(), '1 of 11 answered');
+    await choices.first().press('Enter');
+    await expectStep(2);
+    await choices.first().check();
+    const other = question.getByRole('checkbox', { name: 'Other', exact: true });
+    const otherText = question.getByRole('textbox', { name: /Other option/ });
+    const namingDetail = 'Synthetic release checklist';
+    await other.check();
+    await otherText.fill(namingDetail);
+    await next.click();
+    await expectStep(3);
+    await back.click();
+    await expectStep(2);
+    assert(await choices.first().isChecked());
+    assert(await other.isChecked());
+    assert.equal(await otherText.inputValue(), namingDetail);
+    await back.click();
+    await expectStep(1);
+    assert(await choices.first().isChecked());
+    assert.equal(await answered.innerText(), '2 of 11 answered');
+    await next.click();
+    await expectStep(2);
+    await next.click();
+    await page.setViewportSize({ width: 1366, height: 900 });
+
+    for (let number = 3; number < 11; number += 1) {
+      await expectStep(number);
+      assert.equal(await submit.isVisible(), false);
+      assert(await next.isDisabled());
+      await choices.first().check();
+      await next.click();
     }
+    await expectStep(11);
+    assert.equal(await next.isVisible(), false);
+    assert(await submit.isVisible());
+    assert(await submit.isDisabled());
+    assert(await page.locator('#submit-privacy').isVisible());
+    assert.equal(await page.locator('#submit-name').innerText(), 'Fictional test identity');
+    await choices.first().check();
     await submit.click();
     await page.waitForFunction(() => document.querySelector('#result').textContent.includes('named response has been recorded'));
     assert.equal(await submit.isVisible(), false);
@@ -73,7 +146,12 @@ async function main() {
     const beforeConfirmation = await (await page.request.get(base + api + 'dashboard')).json();
     assert.equal(beforeConfirmation.response_count, 12);
     assert.equal(beforeConfirmation.private_count, 2);
-    assert(beforeConfirmation.responses.some(response => response.name === 'Fictional test identity'));
+    const newResponse = beforeConfirmation.responses.find(response => response.name === 'Fictional test identity');
+    assert(newResponse);
+    assert.equal(newResponse.answers.length, 11);
+    assert.deepEqual(newResponse.answers.find(answer => answer.id === 'naming'), {
+      id: 'naming', options: ['Feature name', 'Other'], other: namingDetail
+    });
 
     await session('c');
     await page.goto(base + surveyPath);
@@ -200,7 +278,7 @@ async function main() {
     await narrow();
     assert.deepEqual(errors, []);
     assert.deepEqual(outbound, []);
-    console.log('Browser PASS: survey auth, new named submission, earlier confirmation, copy link, all 11 answer charts, comparison, searchable individual answers, roster updates, cutoff recalculation, both downloads, and mobile layout.');
+    console.log('Browser PASS: survey auth, one-question navigation and answer retention, named submission, earlier confirmation, copy link, all 11 answer charts, comparison, searchable individual answers, roster updates, cutoff recalculation, both downloads, and mobile layout.');
   } finally {
     await browser.close();
   }

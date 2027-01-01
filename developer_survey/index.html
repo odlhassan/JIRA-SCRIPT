@@ -1,12 +1,50 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EPR | Developer Workflow Survey</title>
 <style>
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f3f6fa;color:#182b43;font:15px/1.55 "Segoe UI",Arial,sans-serif}header{background:#17334f;color:white;padding:19px max(5vw,24px);display:flex;align-items:center;justify-content:space-between;gap:18px}.logo{font-size:20px;font-weight:750}.tag{border:1px solid #ffffff40;background:#ffffff14;border-radius:999px;padding:6px 12px;font-size:12px;text-transform:uppercase;letter-spacing:1px}main{max-width:880px;margin:auto;padding:38px 18px 54px}.intro{margin-bottom:24px}.hero{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 78% 35%,#5d247f 0%,transparent 47%),linear-gradient(108deg,#190c36 0%,#2f1453 50%,#452177 100%);color:#fff;width:100%;margin:0;border-radius:0;border:0;box-shadow:none;min-height:490px}.hero:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#ff8b35 0%,#ff9f55 17%,#52e2aa 55%,#964fee 100%);z-index:2}.hero-inner{max-width:1430px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);align-items:center;gap:24px;padding:clamp(38px,6vw,86px) clamp(24px,5vw,78px);position:relative}.hero-copy{position:relative;z-index:1;max-width:760px}.hero-eyebrow{display:inline-flex;align-items:center;gap:10px;color:#b6f3ca;font-weight:750;text-transform:uppercase;font-size:13px;letter-spacing:.11em;margin-bottom:20px;padding:8px 12px;border:1px solid #85eeaa55;border-radius:5px;background:#16382c55}.hero h1{font-size:clamp(34px,5vw,64px);line-height:1.05;max-width:790px;margin:0 0 22px;letter-spacing:-.045em;color:#fff;text-shadow:0 3px 18px #120c20a0}.hero p{font-size:clamp(16px,1.5vw,18px);line-height:1.75;color:#ecdef8;max-width:710px;margin:0;text-wrap:pretty}.hero-art{position:relative;min-width:0;align-self:stretch;display:flex;align-items:center;justify-content:center}.hero-art:before{content:"";position:absolute;inset:8% 0;background:radial-gradient(ellipse,#a253e252 0%,transparent 65%);filter:blur(28px);z-index:-1}.hero-art img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;object-position:center;filter:drop-shadow(0 24px 38px #13082788);border-radius:22px;mask-image:radial-gradient(ellipse at center,#000 50%,#000b 76%,transparent 100%)}@media(max-width:950px){.hero-inner{grid-template-columns:1fr;gap:10px;padding:40px max(5vw,22px) 26px}.hero-copy{max-width:860px}.hero-art img{max-width:600px;max-height:330px}.hero{min-height:0}}@media(max-width:600px){.hero-inner{padding:32px 20px 16px}.hero h1{font-size:36px;line-height:1.1}.hero p{font-size:16px;line-height:1.65}.hero-eyebrow{font-size:11px;margin-bottom:16px}.hero-art img{max-height:250px}}.kicker{font-size:12px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:#326495}h1{font-size:clamp(28px,5vw,40px);line-height:1.15;margin:9px 0 12px;letter-spacing:-.7px}p{margin:6px 0;color:#5a6b80}.scenario{border:1px solid #d2e1ee;border-left:4px solid #7898b5;background:#fff;padding:14px 17px;border-radius:9px;margin:16px 0}.scenario b{font-size:15px;color:#284d71}.scenario p{margin:6px 0 0;color:#40566d;line-height:1.65}.notice{border-left:4px solid #3978bf;background:#e8f2fc;padding:12px 16px;border-radius:7px;margin:16px 0;color:#244d77;font-size:14px}.progress{display:flex;gap:10px;align-items:center;font-size:13px;font-weight:650;color:#5a6b80;margin:20px 0}.bar{height:8px;flex:1;border-radius:999px;background:#dbe5f0;overflow:hidden}.bar i{display:block;width:0%;height:100%;background:#087d67;transition:width .2s}.survey-section{display:block;color:#17334f;background:transparent;padding:24px 2px 4px;margin:18px 0 8px;border-bottom:2px solid #c8d8e6}.survey-section h2{font-size:23px;margin:0 0 7px;letter-spacing:-.2px}.survey-section p{margin:0 0 8px;color:#5a6b80;font-size:14px}.question{background:white;border:1px solid #dce4ee;border-radius:14px;padding:20px 22px;margin:14px 0;box-shadow:0 4px 14px #14243b08}legend{font-size:17px;font-weight:750;width:100%;padding:0}.num{color:#3672ac;margin-right:8px}.instruction{font-size:12px;color:#5a6b80;margin:1px 0 12px}fieldset{border:0;margin:0;padding:0;min-width:0}.option{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #dde5ed;border-radius:8px;margin:9px 0;cursor:pointer}.option:has(input:checked){border-color:#2874b7;background:#eef6ff}.option input{accent-color:#2867a2;width:18px;height:18px;margin:3px 0 0;flex-shrink:0}.opt{font-weight:650}.example{display:block;font-size:13px;font-weight:400;color:#556b82;margin-top:4px;background:#f3f6fa;border-left:3px solid #a1b7cd;padding:5px 9px;border-radius:3px}.example b{color:#335b7f}.other{display:block;width:100%;padding:10px;border:1px solid #a4b7cb;border-radius:6px;font:inherit;margin-top:7px}.actions{display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}button{border:0;background:#2563a1;color:white;border-radius:8px;padding:12px 18px;cursor:pointer;font:inherit;font-weight:700}.secondary{border:1px solid #bac9d9;background:white;color:#294765}button:focus-visible,input:focus-visible{outline:3px solid #f2ad48;outline-offset:2px}.summary{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border:1px solid #cad8e6;padding:18px;border-radius:9px;margin-top:12px}.small{font-size:12px;color:#5a6b80}@media(max-width:600px){header{padding:14px 16px}.question{padding:16px 14px}main{padding-top:25px}.actions button{flex:1}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f3f6fa;color:#182b43;font:15px/1.55 "Segoe UI",Arial,sans-serif}header{background:#17334f;color:white;padding:19px max(5vw,24px);display:flex;align-items:center;justify-content:space-between;gap:18px}.logo{font-size:20px;font-weight:750}.tag{border:1px solid #ffffff40;background:#ffffff14;border-radius:999px;padding:6px 12px;font-size:12px;text-transform:uppercase;letter-spacing:1px}main{max-width:880px;margin:auto;padding:38px 18px 54px}.intro{margin-bottom:24px}.hero{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 78% 35%,#5d247f 0%,transparent 47%),linear-gradient(108deg,#190c36 0%,#2f1453 50%,#452177 100%);color:#fff;width:100%;margin:0;border-radius:0;border:0;box-shadow:none;min-height:490px}.hero:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#ff8b35 0%,#ff9f55 17%,#52e2aa 55%,#964fee 100%);z-index:2}.hero-inner{max-width:1430px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);align-items:center;gap:24px;padding:clamp(38px,6vw,86px) clamp(24px,5vw,78px);position:relative}.hero-copy{position:relative;z-index:1;max-width:760px}.hero-eyebrow{display:inline-flex;align-items:center;gap:10px;color:#b6f3ca;font-weight:750;text-transform:uppercase;font-size:13px;letter-spacing:.11em;margin-bottom:20px;padding:8px 12px;border:1px solid #85eeaa55;border-radius:5px;background:#16382c55}.hero h1{font-size:clamp(34px,5vw,64px);line-height:1.05;max-width:790px;margin:0 0 22px;letter-spacing:-.045em;color:#fff;text-shadow:0 3px 18px #120c20a0}.hero p{font-size:clamp(16px,1.5vw,18px);line-height:1.75;color:#ecdef8;max-width:710px;margin:0;text-wrap:pretty}.hero-art{position:relative;min-width:0;align-self:stretch;display:flex;align-items:center;justify-content:center}.hero-art:before{content:"";position:absolute;inset:8% 0;background:radial-gradient(ellipse,#a253e252 0%,transparent 65%);filter:blur(28px);z-index:-1}.hero-art img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;object-position:center;filter:drop-shadow(0 24px 38px #13082788);border-radius:22px;mask-image:radial-gradient(ellipse at center,#000 50%,#000b 76%,transparent 100%)}@media(max-width:950px){.hero-inner{grid-template-columns:1fr;gap:10px;padding:40px max(5vw,22px) 26px}.hero-copy{max-width:860px}.hero-art img{max-width:600px;max-height:330px}.hero{min-height:0}}@media(max-width:600px){.hero-inner{padding:32px 20px 16px}.hero h1{font-size:36px;line-height:1.1}.hero p{font-size:16px;line-height:1.65}.hero-eyebrow{font-size:11px;margin-bottom:16px}.hero-art img{max-height:250px}}.kicker{font-size:12px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:#326495}h1{font-size:clamp(28px,5vw,40px);line-height:1.15;margin:9px 0 12px;letter-spacing:-.7px}p{margin:6px 0;color:#5a6b80}.scenario{border:1px solid #d2e1ee;border-left:4px solid #7898b5;background:#fff;padding:14px 17px;border-radius:9px;margin:16px 0}.scenario b{font-size:15px;color:#284d71}.scenario p{margin:6px 0 0;color:#40566d;line-height:1.65}.notice{border-left:4px solid #3978bf;background:#e8f2fc;padding:12px 16px;border-radius:7px;margin:16px 0;color:#244d77;font-size:14px}.bar{height:8px;flex:1;border-radius:999px;background:#dbe5f0;overflow:hidden}.bar i{display:block;width:0%;height:100%;background:#087d67;transition:width .2s}.question{background:white;border:1px solid #dce4ee;border-radius:14px;padding:20px 22px;margin:14px 0;box-shadow:0 4px 14px #14243b08}legend{font-size:17px;font-weight:750;width:100%;padding:0}.instruction{font-size:12px;color:#5a6b80;margin:1px 0 12px}fieldset{border:0;margin:0;padding:0;min-width:0}.option{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #dde5ed;border-radius:8px;margin:9px 0;cursor:pointer}.option:has(input:checked){border-color:#2874b7;background:#eef6ff}.option input{accent-color:#2867a2;width:18px;height:18px;margin:3px 0 0;flex-shrink:0}.opt{font-weight:650}.example{display:block;font-size:13px;font-weight:400;color:#556b82;margin-top:4px;background:#f3f6fa;border-left:3px solid #a1b7cd;padding:5px 9px;border-radius:3px}.example b{color:#335b7f}.other{display:block;width:100%;padding:10px;border:1px solid #a4b7cb;border-radius:6px;font:inherit;margin-top:7px}.actions{display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}button{border:0;background:#2563a1;color:white;border-radius:8px;padding:12px 18px;cursor:pointer;font:inherit;font-weight:700}.secondary{border:1px solid #bac9d9;background:white;color:#294765}button:focus-visible,input:focus-visible{outline:3px solid #f2ad48;outline-offset:2px}.summary{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border:1px solid #cad8e6;padding:18px;border-radius:9px;margin-top:12px}.small{font-size:12px;color:#5a6b80}@media(max-width:600px){header{padding:14px 16px}.question{padding:16px 14px}main{padding-top:25px}.actions button{flex:1}}
 button:disabled{cursor:default;opacity:.65}.sharing{background:white;border:1px solid #dce4ee;border-radius:14px;padding:20px 22px;margin:14px 0}.sharing .option{margin-top:4px}.sharing dt{font-weight:700;margin-top:12px}.sharing dd{margin-left:0;white-space:pre-wrap;overflow-wrap:anywhere}
-</style></head><body><header><div class="logo">EPR <span style="font-weight:400;opacity:.65">/</span> Workflow Discovery</div><span class="tag">Internal survey</span></header><section class="hero" aria-label="Survey introduction"><div class="hero-inner"><div class="hero-copy"><div class="hero-eyebrow">Developer experience / discovery</div><h1>Shaping the next era of development, together</h1><p>The next era of software development is increasingly agentic. AI agents work best when they can understand well-structured development information. To make these tools genuinely helpful, we first want to understand your day-to-day development experience. Your responses will help us identify ways to make working with code and AI agents more natural and supportive. This survey is about understanding the process, not evaluating individual developers.</p></div><div class="hero-art"><img src="/developer-workflow-survey/hero-illustration.svg" alt="" width="920" height="680"></div></div></section><main><div class="intro"><aside class="scenario" aria-label="Hypothetical example scenario"><b>Example scenario: Forgot Password</b><p>To make the following statements easier to understand, a hypothetical Forgot Password feature is used throughout the examples. Imagine that this feature is being developed for a release, includes functionality such as sending a password reset link by email, and may later require a hotfix. Please select the options that reflect your actual development practices, not what you think should happen in this example.</p></aside><div class="notice"><b>New submissions are named.</b> When you submit, the EPR owner-superadmin can view and export your EPR display name and individual answers, including any Other text. One response is accepted per approved EPR account. Please keep personal names, customer information and secrets out of Other fields.</div></div><div class="progress"><span id="progress">0 answered</span><div class="bar"><i id="bar"></i></div></div>
+#survey-step{scroll-margin-top:20px}
+.progress{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 12px;margin:0 0 18px;font-size:13px;font-weight:650;color:#5a6b80}
+#step-progress{color:#17334f;font-size:14px}
+.bar{grid-column:1/-1;width:100%}
+.survey-section{padding:14px 17px;margin:0;background:#e8f1fa;border:1px solid #d2e1ee;border-radius:9px}
+.survey-section h2{margin:2px 0 0;font-size:20px}
+.survey-section p{margin:4px 0 0}
+.question legend:focus-visible{outline:3px solid #f2ad48;outline-offset:4px;border-radius:3px}
+.question .scenario{margin:0 0 16px;background:#f5f8fb}
+.question summary{cursor:pointer;color:#284d71;font-weight:700}
+summary:focus-visible{outline:3px solid #f2ad48;outline-offset:3px}
+.navigation{display:flex;flex-wrap:wrap;gap:10px}
+#survey-clear{margin-inline-end:auto}
+@media(max-width:600px){
+  .actions{align-items:stretch}
+  .navigation{flex:1 0 100%}
+  #survey-clear{flex:0 1 auto}
+}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style></head><body><header><div class="logo">EPR <span style="font-weight:400;opacity:.65">/</span> Workflow Discovery</div><span class="tag">Internal survey</span></header><section class="hero" aria-label="Survey introduction"><div class="hero-inner"><div class="hero-copy"><div class="hero-eyebrow">Developer experience / discovery</div><h1>Shaping the next era of development, together</h1><p>The next era of software development is increasingly agentic. AI agents work best when they can understand well-structured development information. To make these tools genuinely helpful, we first want to understand your day-to-day development experience. Your responses will help us identify ways to make working with code and AI agents more natural and supportive. This survey is about understanding the process, not evaluating individual developers.</p></div><div class="hero-art"><img src="/developer-workflow-survey/hero-illustration.svg" alt="" width="920" height="680"></div></div></section><main><div class="intro"><aside class="scenario" aria-label="Hypothetical example scenario"><b>Example scenario: Forgot Password</b><p>To make the following statements easier to understand, a hypothetical Forgot Password feature is used throughout the examples. Imagine that this feature is being developed for a release, includes functionality such as sending a password reset link by email, and may later require a hotfix. Please select the options that reflect your actual development practices, not what you think should happen in this example.</p></aside><div class="notice"><b>New submissions are named.</b> When you submit, the EPR owner-superadmin can view and export your EPR display name and individual answers, including any Other text. One response is accepted per approved EPR account. Please keep personal names, customer information and secrets out of Other fields.</div></div>
 <form id="survey">
-  <div id="questions"></div>
+  <div id="survey-step">
+    <div class="progress">
+      <span id="step-progress"></span>
+      <span id="progress"></span>
+      <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    </div>
+    <div class="survey-section">
+      <span class="kicker">Category</span>
+      <h2 id="survey-category"></h2>
+      <p id="survey-category-description" hidden></p>
+    </div>
+    <div id="questions"></div>
+  </div>
   <div id="submit-privacy" class="notice" hidden><b>Submitting as <span id="submit-name"></span>.</b> The EPR owner-superadmin can view and export your display name and individual answers, including any Other text.</div>
-  <div class="actions"><button type="reset" class="secondary">Clear selections</button><button type="submit" aria-describedby="submit-privacy" disabled>Submit named response</button></div>
+  <div class="actions">
+    <button id="survey-clear" type="reset" class="secondary" disabled>Clear selections</button>
+    <div class="navigation">
+      <button id="survey-back" type="button" class="secondary" hidden>Back</button>
+      <button id="survey-next" type="button" disabled>Next</button>
+      <button type="submit" aria-describedby="submit-privacy" hidden disabled>Submit named response</button>
+    </div>
+  </div>
 </form>
 <div id="result" class="summary" hidden aria-live="polite"></div>
 <section id="saved-sharing" class="sharing" aria-labelledby="saved-sharing-heading" hidden>
@@ -22,14 +60,160 @@ button:disabled{cursor:default;opacity:.65}.sharing{background:white;border:1px 
 <p class="small">Your response will be used to understand development practices, not evaluate individuals.</p></main>
 <script>
 const QUESTIONS=__SURVEY_QUESTIONS__;
-const root=document.getElementById('questions'),form=document.getElementById('survey');
+const root=document.getElementById('questions');
+const form=document.getElementById('survey');
+const stepRegion=document.getElementById('survey-step');
+const stepProgress=document.getElementById('step-progress');
+const answeredProgress=document.getElementById('progress');
+const progressBar=document.getElementById('bar');
+const categoryHeading=document.getElementById('survey-category');
+const categoryDescription=document.getElementById('survey-category-description');
+const nextButton=document.getElementById('survey-next');
+const backButton=document.getElementById('survey-back');
+const clearButton=document.getElementById('survey-clear');
+
+let currentStep=0;
+let formLocked=false;
+let submitting=false;
+
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
-function render(){QUESTIONS.forEach((q,i)=>{if(q.section){const heading=el('header','','survey-section');heading.append(el('h2',q.section));if(q.sectionDescription)heading.append(el('p',q.sectionDescription));root.append(heading)}if(q.scenario){const context=el('aside','','scenario');context.setAttribute('aria-label',q.scenario.title);context.append(el('b',q.scenario.title),el('p',q.scenario.text));root.append(context)}const card=el('section','','question'),set=el('fieldset'),legend=el('legend');legend.append(el('span',String(i+1).padStart(2,'0')+'.','num'),document.createTextNode(q.question));set.append(legend,el('div',q.multi?'Select all that apply':'Select one option','instruction'));q.options.forEach((raw,j)=>{let o=typeof raw==='string'?{label:raw}:raw;const label=el('label','','option'),input=el('input');input.type='checkbox';input.name=q.id;input.value=o.label;input.id=q.id+'-'+j;const field=el('div');field.append(el('span',o.label,'opt'));if(o.example){let ex=el('span','','example');ex.append(el('b',(o.exampleLabel||'Example')+': '),document.createTextNode(o.example));field.append(ex)}if(o.examples){o.examples.forEach((v,i)=>{let ex=el('span','','example');ex.append(el('b',(v.label||'Example '+(i+1))+': '),document.createTextNode(v.value||v));field.append(ex)})}label.append(input,field);set.append(label);if(o.label==='Other'){const other=el('input','','other');other.type='text';other.placeholder='Optional: specify without names or project details';other.maxLength=200;other.dataset.other=q.id;other.hidden=true;other.setAttribute('aria-label','Other option for question '+(i+1));set.append(other);input.addEventListener('change',()=>other.hidden=!input.checked)}input.addEventListener('change',()=>{if(!q.multi&&input.checked)set.querySelectorAll('input[type=checkbox]').forEach(x=>{if(x!==input)x.checked=false});const exclusive=q.exclusive||(q.id==='friction'?'No difficulties':null);if(exclusive&&input.checked){set.querySelectorAll('input[type=checkbox]').forEach(x=>{if(x!==input&&(input.value===exclusive||x.value===exclusive))x.checked=false})}const otherField=set.querySelector("[data-other]");if(otherField){const otherSelected=[...set.querySelectorAll("input[type=checkbox]")].some(x=>x.checked&&x.value==="Other");otherField.hidden=!otherSelected;if(!otherSelected)otherField.value=""}progress()})});card.append(set);root.append(card)})}
-function selections(){return QUESTIONS.map(q=>({id:q.id,options:[...form.querySelectorAll('input[name="'+q.id+'"]:checked')].map(x=>x.value==="Other"&&form.querySelector("[data-other="+q.id+"]")?.value.trim()?"Other: "+form.querySelector("[data-other="+q.id+"]").value.trim():x.value)}))}
-function progress(){const n=selections().filter(q=>q.options.length).length;document.getElementById('progress').textContent=n+' of '+QUESTIONS.length+' answered';document.getElementById('bar').style.width=100*n/QUESTIONS.length+'%'}
+
+function renderQuestions(){
+  let category='';
+  let description='';
+  let scenario=null;
+  return QUESTIONS.map((question,index)=>{
+    if(question.section){
+      category=question.section;
+      description=question.sectionDescription||'';
+      scenario=null;
+    }
+    if(question.scenario)scenario=question.scenario;
+
+    const card=el('section','','question');
+    const fieldset=el('fieldset');
+    const legend=el('legend',question.question);
+    legend.tabIndex=-1;
+    legend.setAttribute('aria-describedby','step-progress survey-category');
+    fieldset.append(legend,el('p',question.multi?'Select all that apply':'Select one option','instruction'));
+
+    if(scenario){
+      const context=el('details','','scenario');
+      context.open=Boolean(question.scenario);
+      context.append(el('summary',scenario.title),el('p',scenario.text));
+      fieldset.append(context);
+    }
+
+    let other=null;
+    const options=question.options.map((raw,optionIndex)=>{
+      const option=typeof raw==='string'?{label:raw}:raw;
+      const label=el('label','','option');
+      const input=el('input');
+      input.type=question.multi?'checkbox':'radio';
+      input.name=question.id;
+      input.value=option.label;
+      input.id=question.id+'-'+optionIndex;
+
+      const copy=el('div');
+      copy.append(el('span',option.label,'opt'));
+      const examples=option.example
+        ? [{label:option.exampleLabel||'Example',value:option.example},...(option.examples||[])]
+        : option.examples||[];
+      examples.forEach((example,exampleIndex)=>{
+        const sample=el('span','','example');
+        sample.append(el('b',(example.label||'Example '+(exampleIndex+1))+': '),document.createTextNode(example.value||example));
+        copy.append(sample);
+      });
+      label.append(input,copy);
+      fieldset.append(label);
+
+      if(option.label==='Other'){
+        other=el('input','','other');
+        other.type='text';
+        other.placeholder='Optional: specify without names or project details';
+        other.maxLength=200;
+        other.dataset.other=question.id;
+        other.hidden=true;
+        other.setAttribute('aria-label','Other option for question '+(index+1));
+        fieldset.append(other);
+      }
+      return input;
+    });
+
+    const exclusive=question.exclusive||(question.id==='friction'?'No difficulties':null);
+    fieldset.addEventListener('change',event=>{
+      const selected=event.target;
+      if(exclusive&&selected.checked){
+        for(const option of options){
+          if(option!==selected&&(selected.value===exclusive||option.value===exclusive))option.checked=false;
+        }
+      }
+      if(other){
+        other.hidden=!options.some(option=>option.checked&&option.value==='Other');
+        if(other.hidden)other.value='';
+      }
+      updateControls();
+    });
+
+    card.hidden=true;
+    card.append(fieldset);
+    root.append(card);
+    return {id:question.id,card,fieldset,legend,options,other,category,description};
+  });
+}
+
+function lastStep(){return currentStep===steps.length-1}
+
+function updateControls(){
+  const answered=steps.map(step=>step.options.some(option=>option.checked));
+  const count=answered.filter(Boolean).length;
+  const final=lastStep();
+  const locked=formLocked||submitting;
+  const canSubmit=Boolean(sessionStatus?.sharing_token&&sessionStatus.display_name);
+  answeredProgress.textContent=count+' of '+steps.length+' answered';
+  progressBar.style.width=100*count/steps.length+'%';
+  backButton.hidden=currentStep===0;
+  backButton.disabled=locked;
+  clearButton.disabled=locked||count===0;
+  nextButton.hidden=final;
+  nextButton.disabled=locked||!answered[currentStep];
+  submitPrivacy.hidden=!final||!canSubmit;
+  submitButton.hidden=!final;
+  submitButton.disabled=locked||!final||!canSubmit||count!==steps.length;
+}
+
+function showStep(index,moveFocus=true){
+  steps[currentStep].card.hidden=true;
+  currentStep=index;
+  const step=steps[currentStep];
+  stepProgress.textContent='Question '+(index+1)+' of '+steps.length;
+  categoryHeading.textContent=step.category;
+  categoryDescription.textContent=step.description;
+  categoryDescription.hidden=!step.description;
+  step.card.hidden=false;
+  updateControls();
+  if(moveFocus){
+    step.legend.focus({preventScroll:true});
+    stepRegion.scrollIntoView({block:'start'});
+  }
+}
+
 function showResult(message){const r=document.getElementById('result');r.hidden=false;r.textContent=message;r.scrollIntoView({block:'nearest',behavior:'smooth'})}
-function disableForm(){for(const node of form.querySelectorAll('input,button'))node.disabled=true}
-function payload(){return QUESTIONS.map(q=>({id:q.id,options:[...form.querySelectorAll('input[name="'+q.id+'"]:checked')].map(x=>x.value),other:form.querySelector('[data-other="'+q.id+'"]')?.value.trim()||''}))}
+function setInputsDisabled(disabled){
+  for(const step of steps)step.fieldset.disabled=disabled;
+}
+function disableForm(){
+  formLocked=true;
+  setInputsDisabled(true);
+  updateControls();
+}
+function payload(){
+  return steps.map(step=>({
+    id:step.id,
+    options:step.options.filter(option=>option.checked).map(option=>option.value),
+    other:step.other?.value.trim()||''
+  }));
+}
 const surveyApi='/api/developer-workflow-survey';
 const submitPrivacy=document.getElementById('submit-privacy');
 const submitName=document.getElementById('submit-name');
@@ -41,6 +225,7 @@ const reviewName=document.getElementById('review-name');
 const shareButton=savedReview.querySelector('[type=submit]');
 const submitButton=form.querySelector('[type=submit]');
 let sessionStatus=null, reviewStatus=null;
+const steps=renderQuestions();
 
 async function surveyStatus(review=false){
   const response=await fetch(surveyApi+'/status'+(review?'?review=own':''),{credentials:'same-origin',cache:'no-store'});
@@ -59,7 +244,6 @@ async function saveResponse(body,token){
 function recorded(status,message){
   disableForm();
   form.hidden=true;
-  document.querySelector('.progress').hidden=true;
   savedSharing.hidden=status.shared||!status.sharing_token||!status.display_name;
   showResult(message);
   if(!savedSharing.hidden)savedSharing.scrollIntoView({block:'nearest',behavior:'smooth'});
@@ -72,7 +256,14 @@ function closeReview(){
   reviewButton.setAttribute('aria-expanded','false');
 }
 
-render();progress();
+showStep(0,false);
+nextButton.addEventListener('click',()=>{
+  if(!nextButton.disabled&&!lastStep())showStep(currentStep+1);
+});
+backButton.addEventListener('click',()=>{
+  if(!backButton.disabled&&currentStep>0)showStep(currentStep-1);
+});
+
 surveyStatus().then(status=>{
   sessionStatus=status;
   if(status.submitted){
@@ -80,19 +271,23 @@ surveyStatus().then(status=>{
   }else{
     if(!status.sharing_token||!status.display_name)throw Error('Sign in again to load your EPR display name before submitting.');
     submitName.textContent=status.display_name;
-    submitPrivacy.hidden=false;
-    submitButton.disabled=false;
+    updateControls();
   }
 }).catch(error=>{disableForm();showResult(error.message)});
 
 form.addEventListener('submit',async event=>{
   event.preventDefault();
-  if(!sessionStatus?.sharing_token||!sessionStatus.display_name)return;
+  if(!lastStep()||submitting||formLocked||!sessionStatus?.sharing_token||!sessionStatus.display_name)return;
   const answers=payload();
   const missing=answers.findIndex(question=>!question.options.length);
-  if(missing!==-1){showResult('Please answer question '+(missing+1)+' before submitting.');return}
+  if(missing!==-1){
+    showStep(missing);
+    return;
+  }
   const body={answers,submission_version:'named-v2',display_name:sessionStatus.display_name};
-  submitButton.disabled=true;
+  submitting=true;
+  setInputsDisabled(true);
+  updateControls();
   try{
     const result=await saveResponse(body,sessionStatus.sharing_token);
     if(result.duplicate){
@@ -100,7 +295,12 @@ form.addEventListener('submit',async event=>{
       return;
     }
     recorded({shared:true},'Thank you. Your named response has been recorded.');
-  }catch(error){submitButton.disabled=false;showResult(error.message)}
+  }catch(error){
+    submitting=false;
+    setInputsDisabled(false);
+    updateControls();
+    showResult(error.message);
+  }
 });
 
 reviewButton.addEventListener('click',async()=>{
@@ -137,5 +337,17 @@ savedReview.addEventListener('submit',async event=>{
   finally{reviewButton.disabled=false}
 });
 window.addEventListener('pagehide',closeReview);
-form.addEventListener('reset',()=>setTimeout(()=>{document.querySelectorAll('[data-other]').forEach(x=>{x.hidden=true;x.value=''});document.getElementById('result').hidden=true;progress()},0));
+form.addEventListener('reset',event=>{
+  if(formLocked||submitting){
+    event.preventDefault();
+    return;
+  }
+  setTimeout(()=>{
+    for(const step of steps){
+      if(step.other)step.other.hidden=true;
+    }
+    document.getElementById('result').hidden=true;
+    showStep(0);
+  },0);
+});
 </script></body></html>

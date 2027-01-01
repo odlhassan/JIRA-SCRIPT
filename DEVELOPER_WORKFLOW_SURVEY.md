@@ -10,6 +10,10 @@ The standalone survey is intentionally separate from EPR's existing reports and 
 - `POST /api/developer-workflow-survey/submit` — exact member POST allowlist, existing same-origin/CSRF gate, all 11 questions required and server-validated.
 - `/settings/developer-workflow-survey-results` — existing owner-superadmin only. The original `GET /api/admin/developer-workflow-survey/results` remains aggregate-only.
 
+## Filling out the survey
+
+The form shows one question at a time with its category, position and examples. Select at least one option to continue. Use Back to revisit earlier answers. On the last question, review the named submission notice and select **Submit named response**. The server validates all 11 answers.
+
 ## Reviewing results
 
 **Summary** shows all 11 questions. Overall percentages use every submission. Each group percentage uses the number of named respondents in that group. A person counts once for each selected option on a multi-select question, so percentages can exceed 100% in total. Interpret small groups cautiously.
