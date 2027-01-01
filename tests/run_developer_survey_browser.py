@@ -1,6 +1,5 @@
 """Run the real survey routes with an isolated synthetic EPR fixture."""
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -8,8 +7,8 @@ import threading
 
 from werkzeug.serving import make_server
 
-from developer_survey_service import ADMIN_PAGE, ASSET, DASHBOARD, PAGE, PROFILE, STATUS, SUBMIT
-from test_developer_survey import ASSETS, SurveyTest
+from developer_survey_service import ADMIN_PAGE, ASSET, DASHBOARD, PAGE, PROFILE, STATUS
+from test_developer_survey import SurveyTest
 
 LOOPBACK = '127.0.0.1'
 OWNER_COOKIE = 'epr_jira_session=' + 'a' * 64
@@ -55,19 +54,15 @@ def submission(test, index):
 
 
 def seed_responses(test):
-    identities = [name for name, _, _ in SYNTHETIC_RESPONDENTS] + ['Synthetic Private One', 'Synthetic Private Two']
+    identities = [name for name, _, _ in SYNTHETIC_RESPONDENTS] + ['Synthetic Earlier One', 'Synthetic Earlier Two']
     for index, name in enumerate(identities):
-        session_id = test.approve('browser-fixture-' + str(index))
-        session_path = test.oauth / (session_id + '.json')
-        session = json.loads(session_path.read_text(encoding='utf-8'))
-        session['epr_identity']['display_name'] = name
-        session_path.write_text(json.dumps(session), encoding='utf-8')
+        sid = 'c' * 64 if index == len(SYNTHETIC_RESPONDENTS) else 'b' * 64
+        test.approve('browser-fixture-' + str(index), sid=sid, display_name=name)
         payload = submission(test, index)
-        headers = dict(test.headers)
-        if index < len(SYNTHETIC_RESPONDENTS):
-            payload['sharing'] = 'owner-v1'
-            headers['X-EPR-CSRF'] = session['epr_csrf']
-        response = test.client.post(SUBMIT, json=payload, headers=headers)
+        if index >= len(SYNTHETIC_RESPONDENTS):
+            test.seed_legacy_response(payload)
+            continue
+        response = test.submit_named(payload)
         if response.status_code != 201:
             raise RuntimeError(f'Fixture submission {index} failed with status {response.status_code}: {response.get_json()}')
     test.login()
@@ -98,7 +93,6 @@ def main():
     test = SurveyTest()
     test.setUp()
     try:
-        test.questions = json.loads((ASSETS / 'questions.json').read_text(encoding='utf-8'))
         seed_responses(test)
         if args.preview:
             with make_server(LOOPBACK, args.preview, preview_app(test.app, args.preview), threaded=True) as server:

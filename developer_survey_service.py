@@ -27,6 +27,8 @@ SUMMARY_PDF = '/api/admin/developer-workflow-survey/summary.pdf'
 ADMIN_PAGE = '/settings/developer-workflow-survey-results'
 MAX_BODY = 16_384
 OWNER_SHARING = 'owner-v1'
+NAMED_FORM_VERSION = 'named-v2'
+LEGACY_REVIEW_VERSION = 'legacy-review-v1'
 _lock = RLock()
 
 @contextmanager
@@ -94,11 +96,15 @@ def _senior_years():
         raise ValueError('Senior threshold must be a whole number from 1 to 50.')
     return value
 
-def _share_response(row, user):
+def _respondent_name(user):
+    name = user.get('display_name')
+    return name.strip() if isinstance(name, str) else ''
+
+def _share_response(row, display_name):
     row['owner_sharing'] = {
         'consent': OWNER_SHARING,
         'id': secrets.token_hex(16),
-        'name': user.get('display_name') or 'EPR respondent',
+        'name': display_name,
         'years': None,
         'lead': False,
     }
@@ -108,6 +114,9 @@ def _shared_profile(row):
     if isinstance(profile, dict) and profile.get('consent') == OWNER_SHARING:
         return profile
     return None
+
+def _legacy_review_token(key, csrf_token):
+    return hmac.new(bytes.fromhex(key), f'{LEGACY_REVIEW_VERSION}:{csrf_token}'.encode(), hashlib.sha256).hexdigest()
 
 def _experience_group(years, lead, senior_years):
     if lead:
@@ -210,10 +219,12 @@ def register_developer_survey(app, directory, assets):
                 key=_account_key(directory,user['account_id'])
                 row = read_responses().get(key)
                 shared = row is not None and _shared_profile(row) is not None
+                csrf_token = user.get('csrf_token', '')
                 data = {'submitted': row is not None, 'shared': shared,
-                        'sharing_token': user.get('csrf_token', '')}
-                if row is not None and not shared and request.args.get('review') == 'own':
+                        'sharing_token': csrf_token, 'display_name': _respondent_name(user)}
+                if row is not None and not shared and csrf_token and request.args.get('review') == 'own':
                     data['answers'] = validate_answers(questions, {'answers': row['answers']})
+                    data['review_token'] = _legacy_review_token(key, csrf_token)
                 return jsonify(data)
         except (OSError, ValueError, KeyError, TypeError):
             return jsonify(error='Survey storage unavailable.'),503
@@ -223,18 +234,29 @@ def register_developer_survey(app, directory, assets):
     def developer_survey_submit(user):
         try:
             body = _survey_json()
-            share = 'sharing' in body
-            if share and body.pop('sharing') != OWNER_SHARING:
-                raise ValueError('Invalid sharing preference.')
-            # Explicit opt-in also requires the current session token. An older page's token
-            # cannot authorize sharing after the browser signs in to a different account.
-            if share:
-                token = user.get('csrf_token', '')
-                supplied = request.headers.get('X-EPR-CSRF', '')
-                if not token or not hmac.compare_digest(token.encode(), supplied.encode()):
-                    return jsonify(error='Refresh the survey before sharing your response.'),403
-            share_saved = share and not body
-            answers = None if share_saved else validate_answers(questions, body)
+            share_saved = body.get('review_version') == LEGACY_REVIEW_VERSION
+            named_submission = body.get('submission_version') == NAMED_FORM_VERSION
+            if not share_saved and not named_submission:
+                return jsonify(error='Refresh the survey to read the current named-response notice before submitting.',
+                               code='form_version_required'),428
+            # The form or review must belong to the same session as this confirmation.
+            token = user.get('csrf_token', '')
+            supplied = request.headers.get('X-EPR-CSRF', '')
+            if not token or not hmac.compare_digest(token.encode(), supplied.encode()):
+                return jsonify(error='Refresh the survey before sharing your named response.'),403
+            display_name = _respondent_name(user)
+            if not display_name:
+                return jsonify(error='Sign in again to load your EPR display name before submitting.'),403
+            if body.pop('display_name', None) != display_name:
+                return jsonify(error='Refresh the survey and confirm your current EPR display name.'),409
+            if share_saved:
+                if set(body) != {'review_version', 'review_token'} or not isinstance(body['review_token'], str):
+                    return jsonify(error='Review your saved response before sharing it.'),400
+                if not re.fullmatch(r'[a-f0-9]{64}', body['review_token']):
+                    return jsonify(error='Review your saved response before sharing it.'),403
+            else:
+                body.pop('submission_version')
+                answers = validate_answers(questions, body)
         except OverflowError:
             return jsonify(error='Response is too large.'),413
         except (ValueError, RecursionError):
@@ -247,19 +269,21 @@ def register_developer_survey(app, directory, assets):
                     row = responses.get(key)
                     if row is None:
                         return jsonify(error='No saved response to share.'),404
+                    expected = _legacy_review_token(key, token)
+                    if not hmac.compare_digest(expected.encode(), body['review_token'].encode()):
+                        return jsonify(error='Review your saved response before sharing it.'),403
                     if _shared_profile(row) is None:
                         validate_answers(questions, {'answers': row['answers']})
-                        _share_response(row, user)
+                        _share_response(row, display_name)
                         save_private(directory/'responses.json', responses)
                     return jsonify(ok=True, shared=True)
                 if key in responses:
-                    return jsonify(error='A response is already recorded.'),409
+                    return jsonify(error='A response is already recorded.', code='already_submitted'),409
                 row = {'answers': answers, 'version': 1}
-                if share:
-                    _share_response(row, user)
+                _share_response(row, display_name)
                 responses[key] = row
                 save_private(directory/'responses.json',responses)
-                return jsonify(ok=True, shared=share),201
+                return jsonify(ok=True, shared=True),201
         except (OSError, ValueError, KeyError, TypeError):
             return jsonify(error='Survey storage unavailable.'),503
 

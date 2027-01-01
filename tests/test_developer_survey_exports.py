@@ -46,11 +46,11 @@ def sample_data():
             "answers": answers,
         })
 
-    private = 2
+    earlier_unnamed = 2
     aggregates = []
     for question in questions:
         labels = [option["label"] if isinstance(option, dict) else option for option in question["options"]]
-        selections[question["id"], labels[0]] += private
+        selections[question["id"], labels[0]] += earlier_unnamed
         aggregates.append({
             "id": question["id"],
             "question": question["question"],
@@ -61,24 +61,25 @@ def sample_data():
             ],
         })
     return {
-        "response_count": len(rows) + private,
-        "private_count": private,
+        "response_count": len(rows) + earlier_unnamed,
+        "private_count": earlier_unnamed,
         "senior_years": 5,
         "questions": aggregates,
         "responses": rows,
     }
 
 
-def test_detailed_workbook_retains_all_shared_choices_and_other_text():
+def test_detailed_workbook_retains_all_named_choices_and_other_text():
     data = sample_data()
     workbook = load_workbook(BytesIO(build_xlsx(data)))
-    sheet = workbook["Shared responses"]
+    sheet = workbook["Named responses"]
 
     assert workbook.properties.description == CONFIDENTIAL
     assert sheet.freeze_panes == "D9"
     assert sheet.auto_filter.ref == "B8:Y14"
     assert sheet.max_row == 8 + len(data["responses"])
-    assert "6 shared responses out of 8 total" in sheet["B6"].value
+    assert "8 total responses include 6 named and 2 earlier unnamed" in sheet["B6"].value
+    assert "after employees confirm their saved answers" in sheet["B6"].value
     column_headers = [cell.value for cell in sheet[8] if cell.value]
     for question in data["questions"]:
         assert any(label.endswith(question["question"]) for label in column_headers)
@@ -90,6 +91,7 @@ def test_detailed_workbook_retains_all_shared_choices_and_other_text():
     assert sheet["D9"].data_type == "n"
     assert sheet["D10"].value == 0
     assert sheet["D14"].value is None
+    assert sheet["C14"].value == "Experience missing"
     assert sheet["E13"].value == "Yes"
     assert sheet["G9"].value == "Other"
     assert sheet["H9"].value == first["answers"][0]["other"]
@@ -117,8 +119,10 @@ def test_pdf_contains_aggregate_counts_and_role_shares_without_detailed_data():
     assert "3  (37.5%)" in pages[0]
     assert "1  (50%)" in pages[0]
     assert "1  (100%)" in pages[0]
-    assert "Unknown group" in text
-    assert "Private / earlier" in text
+    assert "Experience missing" in text
+    assert "Earlier unnamed" in text
+    assert "named responses with experience or a team lead designation" in text
+    assert "until employees confirm their saved answers" in text
     assert "under 5 years" in text
     assert "more than 100%" in text
     for private_value in ("synthetic-id", "synthetic employee", "Synthetic Employee", "private text marker"):

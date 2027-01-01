@@ -14,7 +14,7 @@ from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
 
-GROUPS = {"junior": "Junior", "senior": "Senior", "lead": "Team lead", "unknown": "Unknown"}
+GROUPS = {"junior": "Junior", "senior": "Senior", "lead": "Team lead", "unknown": "Experience missing"}
 CONFIDENTIAL = "Confidential - survey owner use only"
 NAVY = "233B50"
 BLUE = "336B87"
@@ -39,18 +39,18 @@ def _literal_cell(sheet, row, column, value):
 
 
 def build_xlsx(data):
-    """Return the named response workbook. The input response list is opt-in only."""
+    """Return the workbook containing named responses only."""
     book = Workbook()
-    book.properties.title = "Developer workflow survey - shared responses"
+    book.properties.title = "Developer workflow survey - named responses"
     book.properties.description = CONFIDENTIAL
     sheet = book.active
-    sheet.title = "Shared responses"
+    sheet.title = "Named responses"
     sheet.sheet_view.showGridLines = False
     sheet.column_dimensions["A"].width = 2
 
     questions = []
     headers = ["Employee", "Role group", "Years of experience", "Team lead", "Response ID"]
-    widths = [30, 17, 15, 12, 30]
+    widths = [30, 22, 15, 12, 30]
     for index, question in enumerate(data["questions"], 1):
         has_other = any(option["label"] == "Other" for option in question["options"])
         questions.append((question["id"], has_other))
@@ -60,7 +60,7 @@ def build_xlsx(data):
             headers.append(f"Q{index:02d}  Other text")
             widths.append(33)
 
-    shared = len(data["responses"])
+    named = len(data["responses"])
     senior_years = data["senior_years"]
     sheet["B2"] = "Developer workflow survey"
     sheet["B2"].font = Font(name="Helvetica Neue", size=14, bold=True, color=NAVY)
@@ -70,8 +70,9 @@ def build_xlsx(data):
     for row, label in (
         (3, sheet.title),
         (5, CONFIDENTIAL),
-        (6, f"{shared:,} shared responses out of {data['response_count']:,} total. "
-            f"{data['private_count']:,} private or earlier responses appear in the aggregate report."),
+        (6, f"{data['response_count']:,} total responses include {named:,} named and "
+            f"{data['private_count']:,} earlier unnamed. "
+            "Earlier unnamed responses appear here after employees confirm their saved answers."),
         (7, f"Junior is under {senior_years} years of experience. Senior is {senior_years} years or more. "
             "Team lead takes precedence."),
     ):
@@ -118,7 +119,7 @@ def build_xlsx(data):
         sheet.row_dimensions[row].height = min(409, lines * 14 + 4)
 
     sheet.freeze_panes = "D9"
-    sheet.auto_filter.ref = f"B{header_row}:{get_column_letter(len(headers) + 1)}{header_row + shared}"
+    sheet.auto_filter.ref = f"B{header_row}:{get_column_letter(len(headers) + 1)}{header_row + named}"
     output = BytesIO()
     book.save(output)
     return output.getvalue()
@@ -202,10 +203,10 @@ def _method_panel(pdf, top, width, senior_years):
     _fill(pdf, 32, top - 125, width, 125, PALE, 4)
     _text(pdf, 44, top - 21, "How to read the results", 12, NAVY, bold=True)
     notes = (
-        "Overall includes every submission. The role columns cover shared responses with a known group.",
+        "Overall includes every submission. The role columns compare named responses with experience or a team lead designation.",
         f"Junior is under {senior_years} years of experience. Senior is {senior_years} years or more. Team lead takes precedence.",
-        "Unknown covers shared responses with no experience value or team lead indication.",
-        "Private and earlier responses count toward Overall. Employee names and Other text stay out of this report.",
+        "Experience missing counts named responses without years of experience or a team lead designation.",
+        "Earlier unnamed responses count only in Overall until employees confirm their saved answers.",
         "Each percentage uses the column sample size. Multi-select percentages can add up to more than 100%.",
         "A single response can shift percentages in a small sample. Empty groups are shown as n/a.",
     )
@@ -214,7 +215,7 @@ def _method_panel(pdf, top, width, senior_years):
 
 
 def build_pdf(data):
-    """Return charts using question totals and shared responses grouped by role."""
+    """Return charts using question totals and named responses grouped by role."""
     group_sizes = Counter()
     counts = {group: Counter() for group in GROUPS}
     for response in data["responses"]:
@@ -232,7 +233,7 @@ def build_pdf(data):
         ("lead", GROUPS["lead"], group_sizes["lead"], PURPLE),
     ]
     sizes = [(label, denominator) for _, label, denominator, _ in series]
-    sizes.extend([("Unknown group", group_sizes["unknown"]), ("Private / earlier", data["private_count"])])
+    sizes.extend([(GROUPS["unknown"], group_sizes["unknown"]), ("Earlier unnamed", data["private_count"])])
 
     output = BytesIO()
     width, height = landscape(letter)
@@ -249,7 +250,7 @@ def build_pdf(data):
         if start + 1 == len(questions):
             _method_panel(pdf, height - 358, width - 64, data["senior_years"])
         _line(pdf, 32, 41, width - 64)
-        _text(pdf, 32, 25, "Percentages use column sample sizes. Role comparisons cover shared responses with a known group.", 8, MUTED)
+        _text(pdf, 32, 25, "Percentages use column sample sizes. Role comparisons cover named responses with experience or a team lead designation.", 8, MUTED)
         _text(pdf, width - 70, 25, f"{start // 2 + 1} / {page_count}", 8, MUTED)
         pdf.showPage()
     pdf.save()

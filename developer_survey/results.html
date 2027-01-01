@@ -83,6 +83,10 @@
   .metric dt { color: var(--muted); font-size: 13px; font-weight: 650; }
   .metric dd { grid-row: 1; margin: 0; font-size: 31px; line-height: 1.22; letter-spacing: -.035em; font-weight: 720; font-variant-numeric: tabular-nums; }
   .metric:first-child dd { color: var(--purple-ink); }
+  .confirmation-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #dfd0f1; background: #f9f4fe; border-radius: 10px; color: #514362; font-size: 13px; }
+  .confirmation-note .button { min-height: 36px; flex-shrink: 0; }
+  .confirmation-note label { display: grid; width: 100%; gap: 4px; }
+  #copy-status:not(.sr-only) { width: 100%; }
   .tabs { display: flex; gap: 6px; border-bottom: 1px solid #cfd5e4; }
   [role="tab"] { background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent; padding: 12px 16px 10px; font-weight: 650; }
   [role="tab"][aria-selected="true"] { color: var(--purple-ink); border-color: var(--purple); }
@@ -209,10 +213,18 @@
   <div id="dashboard" hidden>
     <div class="metrics" aria-label="Response totals">
       <dl class="metric"><dt>Total responses</dt><dd id="metric-total">0</dd></dl>
-      <dl class="metric"><dt>Shared with owner</dt><dd id="metric-shared">0</dd></dl>
-      <dl class="metric"><dt>Aggregate-only</dt><dd id="metric-private">0</dd></dl>
-      <dl class="metric"><dt>Unclassified shared</dt><dd id="metric-unknown">0</dd></dl>
+      <dl class="metric"><dt>Named responses</dt><dd id="metric-shared">0</dd></dl>
+      <dl class="metric"><dt>Earlier unnamed</dt><dd id="metric-private">0</dd></dl>
+      <dl class="metric"><dt>Experience missing</dt><dd id="metric-unknown">0</dd></dl>
     </div>
+    <aside id="legacy-confirmation" class="confirmation-note" aria-label="Earlier unnamed responses" hidden>
+      <p>Send the survey link to employees who answered earlier. They can confirm their saved answers with their name without retyping them.</p>
+      <button type="button" class="button" id="copy-survey-link">Copy survey link</button>
+      <p id="copy-status" class="sr-only" role="status"></p>
+      <label id="copy-fallback" hidden>Copy this link and send it to employees
+        <input id="survey-url" class="text-field" type="url" readonly>
+      </label>
+    </aside>
     <div class="tabs" role="tablist" aria-label="Results views">
       <button type="button" role="tab" aria-selected="true" aria-controls="summary" id="tab-summary">Summary</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="individual" id="tab-individual" tabindex="-1">Individual</button>
@@ -235,7 +247,7 @@
     </div>
     <div id="individual" role="tabpanel" aria-labelledby="tab-individual" tabindex="0" hidden>
       <div class="section-heading">
-        <div><h2>Individual responses</h2><p>Browse the submissions shared with the survey owner.</p></div>
+        <div><h2>Individual responses</h2><p>Browse answers by respondent name.</p></div>
         <label class="filter" for="respondent-search">Find a respondent
           <input class="text-field" id="respondent-search" type="search" placeholder="Search by name">
         </label>
@@ -255,7 +267,7 @@
     </div>
     <div id="experience" role="tabpanel" aria-labelledby="tab-experience" tabindex="0" hidden>
       <div class="section-heading">
-        <div><h2>Experience roster</h2><p>Set years of experience and team lead status for shared respondents.</p></div>
+        <div><h2>Experience roster</h2><p>Enter years of experience and mark team leads for named respondents.</p></div>
       </div>
       <div class="card rule-card">
         <div><h3>Senior threshold</h3><p id="group-rule" class="muted"></p></div>
@@ -281,7 +293,7 @@
           <div id="roster-empty" class="empty" hidden></div>
           <div class="table-scroll" id="roster-table" hidden>
             <table>
-              <caption class="sr-only">Experience roster for shared respondents</caption>
+              <caption class="sr-only">Experience roster for named respondents</caption>
               <thead><tr><th scope="col">Respondent</th><th scope="col">Years</th><th scope="col">Team lead</th><th scope="col">Group</th></tr></thead>
               <tbody id="roster-rows"></tbody>
             </table>
@@ -290,16 +302,16 @@
         </form>
       </div>
     </div>
-    <p class="privacy">Owner access only. Aggregate-only submissions contribute to overall results. Respondents can reopen the survey to review their saved answers and choose to share them with the owner.</p>
+    <p class="privacy">Only the survey owner can see respondent names and individual answers. Earlier unnamed answers still count in the overall results.</p>
   </div>
 </main>
 <script>
 'use strict';
 
 const API = '/api/admin/developer-workflow-survey/';
-const GROUPS = { junior: 'Junior', senior: 'Senior', lead: 'Team lead', unknown: 'Unclassified' };
+const GROUPS = { junior: 'Junior', senior: 'Senior', lead: 'Team lead', unknown: 'Experience missing' };
 const COMPARISON_GROUPS = ['junior', 'senior', 'lead'];
-const EMPTY_SHARED = 'There are no shared individual responses. Respondents can reopen the survey to review their saved answers and choose to share them with the owner.';
+const EMPTY_NAMED = 'There are no named responses yet.';
 const number = new Intl.NumberFormat();
 const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const $ = id => document.getElementById(id);
@@ -354,6 +366,7 @@ function renderMetrics() {
   $('metric-shared').textContent = number.format(data.responses.length);
   $('metric-private').textContent = number.format(data.private_count);
   $('metric-unknown').textContent = number.format(data.responses.filter(response => response.group === 'unknown').length);
+  $('legacy-confirmation').hidden = data.private_count === 0;
 }
 
 function chartBar(group, count, denominator) {
@@ -404,10 +417,10 @@ function renderSummary() {
   }
   const unknown = data.responses.filter(response => response.group === 'unknown').length;
   $('chart-note').textContent = comparison
-    ? plural(unknown, 'unclassified shared response') + ' and ' + plural(data.private_count, 'aggregate-only response') +
-      ' are excluded. Senior starts at ' + plural(data.senior_years, 'year') +
+    ? 'This comparison excludes ' + plural(unknown, 'response') + ' with experience missing and ' +
+      plural(data.private_count, 'earlier unnamed response') + '. Senior starts at ' + plural(data.senior_years, 'year') +
       ', and team leads count as a separate group. People may pick multiple options on some questions.'
-    : 'Overall includes ' + plural(data.private_count, 'aggregate-only response') +
+    : 'Overall includes ' + plural(data.private_count, 'earlier unnamed response') +
       '. People may pick multiple options on some questions, so their percentages can add up to more than 100%.';
 
   const anyResponses = comparison
@@ -415,7 +428,7 @@ function renderSummary() {
     : data.response_count > 0;
   if (!anyResponses) {
     $('charts').replaceChildren(node('p', comparison
-      ? 'No experience groups have responses yet. Assign experience in the roster to compare shared responses.'
+      ? 'No experience groups have responses yet. Enter experience in the roster to compare named responses.'
       : 'Results will appear here after the first survey submission.', 'empty'));
     return;
   }
@@ -459,7 +472,7 @@ function renderIndividual() {
   if (!hasResults) {
     $('answers').replaceChildren();
     $('respondent').replaceChildren();
-    $('individual-empty').textContent = data.responses.length ? 'No respondents match your search.' : EMPTY_SHARED;
+    $('individual-empty').textContent = data.responses.length ? 'No respondents match your search.' : EMPTY_NAMED;
     return;
   }
 
@@ -515,7 +528,7 @@ function showInlineStatus(id, message, error = false) {
 function renderThreshold() {
   $('senior-years').value = data.senior_years;
   $('group-rule').textContent = 'Junior is below ' + data.senior_years + ' years. Senior is ' +
-    data.senior_years + ' years or more. Team lead takes priority. Blank years leave other respondents unclassified.';
+    data.senior_years + ' years or more. Team leads count in their own group. Leave years blank when experience is unknown.';
   for (const [exportId, file] of [['excel-export', 'responses.xlsx'], ['pdf-export', 'summary.pdf']]) {
     $(exportId).href = API + file + '?senior_years=' + data.senior_years;
   }
@@ -543,7 +556,7 @@ function renderRoster() {
   $('roster-search').disabled = data.responses.length === 0;
   $('roster-empty').hidden = people.length > 0;
   $('roster-table').hidden = people.length === 0;
-  $('roster-empty').textContent = data.responses.length ? 'No respondents match your search.' : EMPTY_SHARED;
+  $('roster-empty').textContent = data.responses.length ? 'No respondents match your search.' : EMPTY_NAMED;
   const rows = people.map(response => {
     const draft = drafts.get(response.id);
     const respondentName = displayName(response);
@@ -750,6 +763,22 @@ $('threshold-form').addEventListener('submit', async event => {
 });
 
 $('retry-load').addEventListener('click', load);
+$('copy-survey-link').addEventListener('click', async () => {
+  const url = document.querySelector('.topbar a').href;
+  $('copy-status').textContent = '';
+  try {
+    await navigator.clipboard.writeText(url);
+    $('copy-fallback').hidden = true;
+    $('copy-status').classList.remove('sr-only');
+    $('copy-status').textContent = 'Survey link copied.';
+  } catch {
+    $('copy-status').classList.add('sr-only');
+    $('copy-fallback').hidden = false;
+    $('survey-url').value = url;
+    $('survey-url').focus();
+    $('survey-url').select();
+  }
+});
 window.addEventListener('beforeunload', event => {
   if (!drafts.size) return;
   event.preventDefault();

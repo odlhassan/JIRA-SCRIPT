@@ -53,30 +53,41 @@ async function main() {
     assert.equal(await page.locator('.survey-section').count(), 4);
     const hero = await page.locator('.hero').boundingBox();
     assert(hero && Math.abs(hero.x) < 1 && Math.abs(hero.width - 1366) < 2);
-    assert.equal(await page.locator('#share-new-response').isChecked(), false);
-    const submit = page.getByRole('button', { name: 'Submit response' });
+    assert.match(await page.locator('main').innerText(), /display name/i);
+    assert.equal(await page.locator('#share-new-response').count(), 0);
+    const submit = page.getByRole('button', { name: 'Submit named response' });
     await submit.click();
     assert.match(await page.locator('#result').innerText(), /Please answer question 1/);
     for (const question of await page.locator('.question').all()) {
       await question.locator('input[type=checkbox]').first().check();
     }
     await submit.click();
-    await page.waitForFunction(() => document.querySelector('#result').textContent.includes('aggregate results only'));
-    assert(await submit.isDisabled());
+    await page.waitForFunction(() => document.querySelector('#result').textContent.includes('named response has been recorded'));
+    assert.equal(await submit.isVisible(), false);
     await page.reload();
     await page.waitForFunction(() => document.querySelector('#result').textContent.includes('already been recorded'));
-    assert(await submit.isDisabled());
+    assert.equal(await submit.isVisible(), false);
+    assert.equal(await page.getByRole('button', { name: 'Review response sharing' }).isVisible(), false);
 
+    await session('a');
+    const beforeConfirmation = await (await page.request.get(base + api + 'dashboard')).json();
+    assert.equal(beforeConfirmation.response_count, 12);
+    assert.equal(beforeConfirmation.private_count, 2);
+    assert(beforeConfirmation.responses.some(response => response.name === 'Fictional test identity'));
+
+    await session('c');
+    await page.goto(base + surveyPath);
     await page.getByRole('button', { name: 'Review response sharing' }).click();
-    const share = page.getByRole('button', { name: 'Share with survey owner' });
+    const share = page.getByRole('button', { name: 'Share named response with survey owner' });
     await share.waitFor();
-    assert(await share.isDisabled());
-    assert.equal(await page.locator('#share-saved-response').isChecked(), false);
-    await page.locator('#share-saved-response').check();
+    assert(await share.isEnabled());
+    assert.equal(await page.locator('#share-saved-response').count(), 0);
+    assert.match(await page.locator('#saved-review').innerText(), /Creating a new GitHub branch for the feature/);
     await share.click();
     await page.waitForFunction(() => document.querySelector('#result').textContent.includes('You shared your EPR display name'));
     await page.reload();
-    await page.waitForFunction(() => document.querySelector('#result').textContent.includes('You shared it'));
+    await page.waitForFunction(() => document.querySelector('#result').textContent.includes('already been recorded'));
+    assert.equal(await page.getByRole('button', { name: 'Review response sharing' }).isVisible(), false);
 
     const denied = await page.goto(base + ownerPath);
     assert.equal(denied.status(), 403);
@@ -90,11 +101,26 @@ async function main() {
     const experience = page.getByRole('tab', { name: 'Experience' });
     await summary.waitFor();
     assert.equal(await page.locator('#metric-total').innerText(), '12');
-    assert.equal(await page.locator('#metric-shared').innerText(), '10');
-    assert.equal(await page.locator('#metric-private').innerText(), '2');
-    assert.equal(await page.locator('#metric-unknown').innerText(), '2');
+    assert.equal(await page.locator('#metric-shared').innerText(), '11');
+    assert.equal(await page.locator('#metric-private').innerText(), '1');
+    assert.equal(await page.locator('#metric-unknown').innerText(), '3');
+    assert.match(await page.locator('.metrics').innerText(), /Named responses[\s\S]*Earlier unnamed[\s\S]*Experience missing/);
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    await page.getByRole('button', { name: 'Copy survey link' }).click();
+    await page.getByText('Survey link copied.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), base + surveyPath);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new DOMException('Clipboard unavailable', 'NotAllowedError'));
+    });
+    await page.getByRole('button', { name: 'Copy survey link' }).click();
+    const fallbackUrl = page.getByRole('textbox', { name: 'Copy this link and send it to employees' });
+    await fallbackUrl.waitFor();
+    assert.equal(await fallbackUrl.inputValue(), base + surveyPath);
+    assert.equal(await fallbackUrl.evaluate(input => input === document.activeElement), true);
+    await page.reload();
+    await summary.waitFor();
     assert.equal(await page.locator('.chart-card').count(), 11);
-    assert.match(await page.locator('#chart-note').innerText(), /includes 2 aggregate-only/);
+    assert.match(await page.locator('#chart-note').innerText(), /includes 1 earlier unnamed response/);
     const firstOption = page.locator('.chart-option').first();
     assert.equal(await firstOption.locator('.bar-value strong').innerText(), '66.7%');
     await screenshot('summary');
@@ -103,7 +129,7 @@ async function main() {
     assert.match(await page.locator('#cohort-legend').innerText(), /Junior · 3[\s\S]*Senior · 3[\s\S]*Team lead · 2/);
     assert.equal(await firstOption.locator('.cohort').count(), 3);
     assert.deepEqual(await firstOption.locator('.cohort .bar-value strong').allInnerTexts(), ['33.3%', '100%', '50%']);
-    assert.match(await page.locator('#chart-note').innerText(), /2 unclassified shared responses and 2 aggregate-only responses/);
+    assert.match(await page.locator('#chart-note').innerText(), /3 responses with experience missing and 1 earlier unnamed response/);
     await screenshot('compare');
 
     await summary.focus();
@@ -115,7 +141,9 @@ async function main() {
     assert.match(await page.locator('#answers').innerText(), /<workflow notes>/);
     assert.equal(await page.locator('workflow-notes, workflow').count(), 0);
     assert(await page.getByRole('button', { name: /Next/ }).isDisabled());
-    await search.fill('Synthetic Private One');
+    await search.fill('Synthetic Earlier One');
+    assert.match(await page.locator('#answers').innerText(), /Creating a new GitHub branch for the feature/);
+    await search.fill('Synthetic Earlier Two');
     assert.match(await page.locator('#individual-empty').innerText(), /No respondents match/);
     await search.clear();
     await page.getByRole('combobox', { name: 'Respondent' }).selectOption({ label: 'Avery Quinn' });
@@ -136,7 +164,7 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#roster-status').textContent.includes('Saved changes for 2 respondents'));
     assert.match(await avery.innerText(), /Senior/);
     assert.match(await taylor.innerText(), /Team lead/);
-    assert.equal(await page.locator('#metric-unknown').innerText(), '1');
+    assert.equal(await page.locator('#metric-unknown').innerText(), '2');
 
     await page.getByRole('spinbutton', { name: 'Minimum years' }).fill('10');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
@@ -172,7 +200,7 @@ async function main() {
     await narrow();
     assert.deepEqual(errors, []);
     assert.deepEqual(outbound, []);
-    console.log('Browser PASS: survey auth and consent, mixed results, all 11 answer charts, comparison, searchable individual answers, roster updates, cutoff recalculation, both downloads, and mobile layout.');
+    console.log('Browser PASS: survey auth, new named submission, earlier confirmation, copy link, all 11 answer charts, comparison, searchable individual answers, roster updates, cutoff recalculation, both downloads, and mobile layout.');
   } finally {
     await browser.close();
   }
