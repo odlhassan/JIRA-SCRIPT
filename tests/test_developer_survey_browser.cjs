@@ -73,7 +73,7 @@ async function main() {
     assert.equal(await answered.innerText(), '0 of 11 answered');
     const hero = await page.locator('.hero').boundingBox();
     assert(hero && Math.abs(hero.x) < 1 && Math.abs(hero.width - 1366) < 2);
-    assert.match(await page.locator('main').innerText(), /display name/i);
+    assert.doesNotMatch(await page.locator('main').innerText(), /New submissions are named|EPR owner-superadmin can view and export your EPR display name/i);
     assert.equal(await page.locator('#share-new-response').count(), 0);
     assert.equal(await submit.isVisible(), false);
     assert(await next.isDisabled());
@@ -132,6 +132,7 @@ async function main() {
     assert(await submit.isVisible());
     assert(await submit.isDisabled());
     assert(await page.locator('#submit-privacy').isVisible());
+    assert.match(await page.locator('#submit-privacy').innerText(), /display name/i);
     assert.equal(await page.locator('#submit-name').innerText(), 'Fictional test identity');
     await choices.first().check();
     await submit.click();
